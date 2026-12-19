@@ -1,7 +1,7 @@
 import type { SQSBatchResponse, SQSEvent } from 'aws-lambda';
 import {
   HilmaApiError,
-  matchesCpvPrefixes,
+  isPrimaryItCpv,
   parseEFormsNotice,
   sha256Hex,
   type NoticeRecord,
@@ -108,8 +108,11 @@ async function processRecord(rawBody: string): Promise<void> {
       ...parsed.awards.flatMap((award) => award.cpvCodes),
     ]),
   );
-  const itRelevant = matchesCpvPrefixes(allCpvCodes);
-  const awardsToStore = parsed.awards.filter((award) => matchesCpvPrefixes(award.cpvCodes));
+  const itRelevant = parsed.lots.some((lot) => isPrimaryItCpv(lot.mainCpv));
+  const lotMainCpv = new Map(parsed.lots.map((lot) => [lot.lotId, lot.mainCpv]));
+  const awardsToStore = parsed.awards.filter((award) =>
+    isPrimaryItCpv(lotMainCpv.get(award.lotId)),
+  );
 
   let affectedCompanyIds: string[];
   let currentCompanyIds: string[] = [];

@@ -17,6 +17,7 @@ import {
   buildSummaryUserPrompt,
   effectiveAwardDate,
   fallbackSummaryFi,
+  isPrimaryItCpv,
   itCategoryById,
   matchesCpvPrefixes,
   normalizeName,
@@ -265,11 +266,14 @@ async function loadData(client: HilmaClient, options: CliOptions, cache: CacheFi
         publicationDate: toIsoDate(candidate.meta.datePublished),
         searchTitle: candidate.meta.titleFi,
       });
-      noticeIds.push(candidate.noticeId);
+      const lotMainCpv = new Map(parsed.lots.map((lot) => [lot.lotId, lot.mainCpv]));
+      let kept = 0;
       for (const award of parsed.awards) {
-        if (!matchesCpvPrefixes(award.cpvCodes)) continue;
+        if (!isPrimaryItCpv(lotMainCpv.get(award.lotId))) continue;
         allAwards.push(enrichAward(award));
+        kept += 1;
       }
+      if (kept > 0) noticeIds.push(candidate.noticeId);
     } catch (error) {
       console.warn(
         `Ilmoituksen ${candidate.noticeId} parsinta epäonnistui:`,

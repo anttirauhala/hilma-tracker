@@ -86,6 +86,8 @@ export interface ParsedLot {
   titles?: LocalizedText;
   description?: string;
   cpvCodes: string[];
+  /** Primary CPV code (MainCommodityClassification), if present. Used for IT relevance filtering. */
+  mainCpv?: string;
   procurementType?: string;
   nuts?: string[];
   /** Framework agreement maximum value for the lot (BT-271), if published. */

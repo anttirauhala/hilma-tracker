@@ -23,6 +23,7 @@ describe('parseEFormsNotice', () => {
     expect(parsed.buyer?.normalizedBusinessId).toBe('0201256-6');
     expect(parsed.parserVersion).toBe(PARSER_VERSION);
     expect(parsed.lots).toHaveLength(3);
+    expect(parsed.lots.find((lot) => lot.lotId === 'LOT-0001')?.mainCpv).toBe('72200000');
   });
 
   it('resolves winners through LotResult -> LotTender -> TenderingParty -> Tenderer -> Organization', () => {

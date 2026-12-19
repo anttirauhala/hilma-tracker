@@ -4,6 +4,7 @@ import {
   IT_CPV_PREFIXES,
   buildItCpvSearchFilter,
   isItCpv,
+  isPrimaryItCpv,
   matchesCpvPrefixes,
   parseCpvField,
   primaryItCategory,
@@ -31,6 +32,14 @@ describe('IT CPV watchlist', () => {
     expect(primaryItCategory(['32420000'])).toBe('network-equipment');
     expect(primaryItCategory(['64200000'])).toBe('telecom-services');
     expect(primaryItCategory(['45000000'])).toBeUndefined();
+  });
+
+  it('checks primary CPV IT relevance', () => {
+    expect(isPrimaryItCpv('72200000')).toBe(true);
+    expect(isPrimaryItCpv('30200000')).toBe(true);
+    expect(isPrimaryItCpv('34600000')).toBe(false);
+    expect(isPrimaryItCpv(undefined)).toBe(false);
+    expect(isPrimaryItCpv(null)).toBe(false);
   });
 
   it('has a non-empty prefix list', () => {

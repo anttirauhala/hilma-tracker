@@ -92,6 +92,11 @@ export function primaryItCategory(cpvCodes: string[]): string | undefined {
   return undefined;
 }
 
+/** True when the procurement's primary CPV code (MainCommodityClassification) is in the IT watchlist. */
+export function isPrimaryItCpv(code: string | undefined | null): boolean {
+  return !!code && isItCpv(code);
+}
+
 /**
  * Builds an Azure AI Search filter clause that matches IT CPV codes.
  * Verified against the Hilma search API (Dec 2026): search.ismatch with a wildcard

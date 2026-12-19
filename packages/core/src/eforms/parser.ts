@@ -280,6 +280,7 @@ function parseLots(root: XmlRecord): Map<string, ParsedLot> {
       cpvCodes: Array.from(new Set(cpvCodes)),
       procurementType: textValue(project.ProcurementTypeCode),
     };
+    if (mainCpv) lot.mainCpv = mainCpv;
     if (nuts.length > 0) lot.nuts = Array.from(new Set(nuts));
     if (frameworkValue) lot.frameworkValue = frameworkValue;
     lots.set(lotIdEntry.value, lot);
@@ -524,7 +525,7 @@ export function parseEFormsNotice(xml: string, options: ParseEFormsOptions): Par
             lotTitle: lot?.title,
             lotDescription: lot?.description,
             cpvCodes,
-            cpvCategory: primaryItCategory(cpvCodes),
+            cpvCategory: primaryItCategory(lot?.mainCpv ? [lot.mainCpv] : cpvCodes),
             buyer,
             companyId: entry.org.companyId,
             company: { ...entry.party, companyId: entry.org.companyId },
