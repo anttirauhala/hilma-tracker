@@ -16,8 +16,8 @@ export class ApiError extends Error {
   }
 }
 
-async function getJson<T>(path: string): Promise<T> {
-  const response = await fetch(path, { headers: { Accept: 'application/json' } });
+async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
+  const response = await fetch(path, { headers: { Accept: 'application/json' }, signal });
   if (!response.ok) {
     let message = `Pyyntö epäonnistui (HTTP ${response.status})`;
     try {
@@ -31,34 +31,40 @@ async function getJson<T>(path: string): Promise<T> {
   return (await response.json()) as T;
 }
 
-export function fetchCompanies(params: {
-  q?: string;
-  sort?: string;
-  limit?: number;
-  cursor?: string | null;
-}): Promise<CompaniesResponse> {
+export function fetchCompanies(
+  params: {
+    q?: string;
+    sort?: string;
+    limit?: number;
+    cursor?: string | null;
+  },
+  signal?: AbortSignal,
+): Promise<CompaniesResponse> {
   const search = new URLSearchParams();
   if (params.q) search.set('q', params.q);
   if (params.sort) search.set('sort', params.sort);
   if (params.limit) search.set('limit', String(params.limit));
   if (params.cursor) search.set('cursor', params.cursor);
   const query = search.toString();
-  return getJson(`/api/companies${query ? `?${query}` : ''}`);
+  return getJson(`/api/companies${query ? `?${query}` : ''}`, signal);
 }
 
 export function fetchCompany(companyId: string): Promise<CompanyDetailResponse> {
   return getJson(`/api/companies/${encodeURIComponent(companyId)}`);
 }
 
-export function fetchAwards(params: {
-  q?: string;
-  category?: string;
-  cpv?: string;
-  from?: string;
-  to?: string;
-  limit?: number;
-  cursor?: string | null;
-}): Promise<AwardsResponse> {
+export function fetchAwards(
+  params: {
+    q?: string;
+    category?: string;
+    cpv?: string;
+    from?: string;
+    to?: string;
+    limit?: number;
+    cursor?: string | null;
+  },
+  signal?: AbortSignal,
+): Promise<AwardsResponse> {
   const search = new URLSearchParams();
   if (params.q) search.set('q', params.q);
   if (params.category) search.set('category', params.category);
@@ -68,7 +74,7 @@ export function fetchAwards(params: {
   if (params.limit) search.set('limit', String(params.limit));
   if (params.cursor) search.set('cursor', params.cursor);
   const query = search.toString();
-  return getJson(`/api/awards${query ? `?${query}` : ''}`);
+  return getJson(`/api/awards${query ? `?${query}` : ''}`, signal);
 }
 
 export function fetchDashboard(): Promise<DashboardResponse> {

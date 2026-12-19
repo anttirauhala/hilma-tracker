@@ -6,6 +6,7 @@ import { EmptyState, ErrorState, LoadingState } from '../components/States';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { RANK_GRADIENTS } from '../lib/charts';
 import { formatDate, formatEur } from '../lib/format';
+import { MIN_SEARCH_LENGTH, SEARCH_DEBOUNCE_MS, effectiveSearchTerm } from '../lib/search';
 
 const SORT_OPTIONS = [
   { value: 'recent', label: 'Viimeisin voitto' },
@@ -16,17 +17,23 @@ const SORT_OPTIONS = [
 export function CompaniesPage() {
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<string>('recent');
-  const debouncedSearch = useDebouncedValue(search.trim(), 300);
+  const trimmedSearch = search.trim();
+  const debouncedSearch = useDebouncedValue(trimmedSearch, SEARCH_DEBOUNCE_MS);
+  const effectiveSearch = effectiveSearchTerm(debouncedSearch);
+  const searchTooShort = trimmedSearch.length > 0 && trimmedSearch.length < MIN_SEARCH_LENGTH;
 
   const query = useInfiniteQuery({
-    queryKey: ['companies', debouncedSearch, sort],
-    queryFn: ({ pageParam }) =>
-      fetchCompanies({
-        q: debouncedSearch || undefined,
-        sort,
-        limit: 24,
-        cursor: pageParam,
-      }),
+    queryKey: ['companies', effectiveSearch, sort],
+    queryFn: ({ pageParam, signal }) =>
+      fetchCompanies(
+        {
+          q: effectiveSearch || undefined,
+          sort,
+          limit: 24,
+          cursor: pageParam,
+        },
+        signal,
+      ),
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? null,
   });
@@ -46,13 +53,20 @@ export function CompaniesPage() {
         </p>
       </div>
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <input
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Hae yrityksen nimellä tai Y-tunnuksella…"
-          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm outline-none placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 sm:max-w-md"
-        />
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+        <div className="w-full sm:max-w-md">
+          <input
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Hae yrityksen nimellä tai Y-tunnuksella…"
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm outline-none placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+          />
+          {searchTooShort && (
+            <p className="mt-1 text-xs text-slate-500">
+              Kirjoita vähintään {MIN_SEARCH_LENGTH} merkkiä hakeaksesi.
+            </p>
+          )}
+        </div>
         <label className="flex items-center gap-2 text-sm text-slate-600">
           Järjestys
           <select
