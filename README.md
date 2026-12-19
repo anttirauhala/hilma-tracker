@@ -50,7 +50,7 @@ docs/               hilma-api.md (rajapintamuistiinpanot ja eForms-polut)
 ## Esivaatimukset
 
 - Node.js >= 22 (kehitetty Node 24:llä) ja npm
-- AWS-tili + AWS CLI -profiili (oletus `.env.example`issa: `t360`, alue `eu-north-1`)
+- AWS-tili + AWS CLI -profiili (määritä oma profiilisi `.env`-tiedostoon; alue `eu-north-1`)
 - Hilma API -tilausavain: [hns-hilma-prod-apim.developer.azure-api.net](https://hns-hilma-prod-apim.developer.azure-api.net/) → **Products → avp-read → Subscribe** → kopioi primary key. Sama avain kattaa sekä haun että eForms-read-endpointin.
 - Bedrock-mallin käyttöoikeus alueella `eu-north-1` (oletusmalli `eu.amazon.nova-lite-v1:0` on EU cross-region inference profile; vaihdettavissa esim. `eu.anthropic.claude-haiku-4-5-20251001-v1:0`).
 
