@@ -138,7 +138,7 @@ async function handleDashboard(): Promise<APIGatewayProxyResultV2> {
     maxItems: 10_000,
   });
   const response: DashboardResponse = buildDashboard(awards, { now });
-  return jsonResponse(200, response, { 'Cache-Control': 'public, max-age=300' });
+  return jsonResponse(200, response, { 'Cache-Control': 'public, max-age=60' });
 }
 
 async function handleMeta(): Promise<APIGatewayProxyResultV2> {

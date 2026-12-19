@@ -64,7 +64,9 @@ export function DashboardPage() {
   const dashboardQuery = useQuery({
     queryKey: ['dashboard'],
     queryFn: fetchDashboard,
-    staleTime: 120_000,
+    staleTime: 60_000,
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
   });
 
   if (dashboardQuery.isLoading) return <LoadingState label="Ladataan dashboardia…" />;
