@@ -26,6 +26,7 @@ export interface SummaryResult {
  */
 export const handler = async (): Promise<SummaryResult> => {
   const batchSize = numberEnv('SUMMARY_BATCH_SIZE', 20);
+  const concurrency = Math.min(8, Math.max(1, numberEnv('SUMMARY_CONCURRENCY', 4)));
   const modelId = stringEnv('BEDROCK_MODEL_ID', 'eu.amazon.nova-lite-v1:0');
   const due = await queryDueCompanies(batchSize);
   const result: SummaryResult = {
@@ -37,14 +38,20 @@ export const handler = async (): Promise<SummaryResult> => {
     errors: 0,
   };
 
-  for (const company of due) {
-    try {
-      await processCompany(company, modelId, result);
-    } catch (error) {
-      console.error(`Yhteenvedon käsittely epäonnistui yritykselle ${company.companyId}`, error);
-      result.errors += 1;
+  let nextIndex = 0;
+  const workers = Array.from({ length: Math.min(concurrency, due.length) }, async () => {
+    while (nextIndex < due.length) {
+      const company = due[nextIndex];
+      nextIndex += 1;
+      try {
+        await processCompany(company, modelId, result);
+      } catch (error) {
+        console.error(`Yhteenvedon käsittely epäonnistui yritykselle ${company.companyId}`, error);
+        result.errors += 1;
+      }
     }
-  }
+  });
+  await Promise.all(workers);
 
   console.log('Yhteenvetoajo valmis', JSON.stringify(result));
   return result;

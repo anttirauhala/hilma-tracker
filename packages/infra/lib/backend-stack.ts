@@ -35,6 +35,8 @@ export interface HilmaBackendStackProps extends StackProps {
   apiThrottleBurstLimit?: number;
   /** Reserved concurrency for the API Lambda (caps parallel invocations, default 10). */
   apiReservedConcurrency?: number;
+  /** Reserved concurrency for the SQS worker Lambda (default 2; raise for large backfills). */
+  workerReservedConcurrency?: number;
 }
 
 const CURRENT_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -190,7 +192,7 @@ export class HilmaBackendStack extends Stack {
       runtime: lambda.Runtime.NODEJS_24_X,
       timeout: Duration.minutes(5),
       memorySize: 512,
-      reservedConcurrentExecutions: 2,
+      reservedConcurrentExecutions: props.workerReservedConcurrency ?? 2,
       logGroup: createLogGroup('Worker'),
       environment: {
         ...commonEnv,
@@ -222,6 +224,7 @@ export class HilmaBackendStack extends Stack {
       environment: {
         ...commonEnv,
         SUMMARY_BATCH_SIZE: '40',
+        SUMMARY_CONCURRENCY: '4',
       },
       bundling: { minify: false },
     });

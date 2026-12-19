@@ -41,6 +41,9 @@ const apiThrottleBurstLimit = optionalNumber(
 const apiReservedConcurrency = optionalNumber(
   app.node.tryGetContext('apiReservedConcurrency') ?? process.env.API_RESERVED_CONCURRENCY,
 );
+const workerReservedConcurrency = optionalNumber(
+  app.node.tryGetContext('workerReservedConcurrency') ?? process.env.WORKER_RESERVED_CONCURRENCY,
+);
 
 const backend = new HilmaBackendStack(app, 'HilmaBackendStack', {
   env,
@@ -52,6 +55,7 @@ const backend = new HilmaBackendStack(app, 'HilmaBackendStack', {
   apiThrottleRateLimit,
   apiThrottleBurstLimit,
   apiReservedConcurrency,
+  workerReservedConcurrency,
 });
 
 new HilmaWebStack(app, 'HilmaWebStack', {
