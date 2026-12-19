@@ -55,12 +55,13 @@ export function AwardsPage() {
               : undefined
           }
         />
-        <label className="flex items-center gap-2 text-sm text-slate-600 sm:ml-auto sm:shrink-0">
-          Toimiala
+        <label className="flex w-full items-center gap-2 text-sm text-slate-600 sm:ml-auto sm:w-auto sm:shrink-0">
+          <span className="hidden sm:inline">Toimiala</span>
           <select
+            aria-label="Toimiala"
             value={category}
             onChange={(event) => setCategory(event.target.value)}
-            className="rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm shadow-sm outline-none focus:border-indigo-500"
+            className="w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm shadow-sm outline-none focus:border-indigo-500 sm:w-auto"
           >
             <option value="">Kaikki IT-toimialat</option>
             {IT_CATEGORIES.map((item) => (

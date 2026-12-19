@@ -66,12 +66,13 @@ export function CompaniesPage() {
           }
         />
         <div className="flex flex-wrap items-center gap-3 sm:ml-auto">
-          <label className="flex items-center gap-2 text-sm text-slate-600">
-            Järjestys
+          <label className="flex w-full items-center gap-2 text-sm text-slate-600 sm:w-auto">
+            <span className="hidden sm:inline">Järjestys</span>
             <select
+              aria-label="Järjestys"
               value={sort}
               onChange={(event) => setSort(event.target.value)}
-              className="rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm shadow-sm outline-none focus:border-indigo-500"
+              className="w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm shadow-sm outline-none focus:border-indigo-500 sm:w-auto"
             >
               {SORT_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
