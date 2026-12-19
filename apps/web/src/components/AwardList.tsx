@@ -10,7 +10,10 @@ export function AwardList({ awards }: { awards: AwardRecord[] }) {
   return (
     <ul className="divide-y divide-slate-100">
       {awards.map((award) => {
-        const title = award.lotTitle ?? award.contract?.title ?? `Ilmoitus ${award.noticeId}`;
+        const lotTitle = award.lotTitle ?? award.contract?.title;
+        const title = award.noticeTitle ?? lotTitle ?? `Ilmoitus ${award.noticeId}`;
+        const lotSubtitle =
+          award.noticeTitle && lotTitle && lotTitle !== award.noticeTitle ? lotTitle : undefined;
         const category = categoryLabel(award.cpvCategory);
         return (
           <li key={`${award.noticeId}-${award.awardKey}`} className="py-4">
@@ -24,6 +27,7 @@ export function AwardList({ awards }: { awards: AwardRecord[] }) {
                 >
                   {title}
                 </a>
+                {lotSubtitle && <p className="mt-0.5 text-xs text-slate-500">{lotSubtitle}</p>}
                 <p className="mt-0.5 text-sm text-slate-600">
                   {award.buyer?.name ?? 'Tuntematon ostaja'} ·{' '}
                   {formatDate(award.publicationDate ?? award.awardDate)}

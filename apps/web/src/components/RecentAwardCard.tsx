@@ -6,7 +6,10 @@ import { categoryLabel, formatDate } from '../lib/format';
 import { AwardValue } from './AwardValue';
 
 export function RecentAwardCard({ award }: { award: AwardRecord }) {
-  const title = award.lotTitle ?? award.contract?.title ?? `Ilmoitus ${award.noticeId}`;
+  const lotTitle = award.lotTitle ?? award.contract?.title;
+  const title = award.noticeTitle ?? lotTitle ?? `Ilmoitus ${award.noticeId}`;
+  const lotSubtitle =
+    award.noticeTitle && lotTitle && lotTitle !== award.noticeTitle ? lotTitle : undefined;
   const categoryId = award.cpvCategory ?? primaryItCategory(award.cpvCodes ?? []);
   const color = categoryColor(categoryId);
   const label = categoryLabel(categoryId);
@@ -41,6 +44,9 @@ export function RecentAwardCard({ award }: { award: AwardRecord }) {
         >
           {title}
         </a>
+        {lotSubtitle && (
+          <p className="mt-1 line-clamp-1 text-[11px] font-medium text-slate-500">{lotSubtitle}</p>
+        )}
 
         <div className="mt-2 space-y-0.5 text-xs text-slate-600">
           <p className="truncate">

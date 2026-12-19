@@ -45,6 +45,8 @@ export interface AwardRecord {
   procedureId?: string;
   noticeNumber?: string;
   noticeType?: string;
+  /** Notice-level procurement title (cleaned), if available. */
+  noticeTitle?: string;
   /** Date the notice was published (YYYY-MM-DD). Used for windows and sorting. */
   publicationDate?: string;
   /** Date used as the DynamoDB sort key (publicationDate, or awardDate fallback). Always set by the backend. */

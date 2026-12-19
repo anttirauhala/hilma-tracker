@@ -27,7 +27,8 @@
     "destroy": "npm run destroy -w @hilma/infra",
     "dev:api": "tsx scripts/dev-api.ts",
     "recompute-companies": "tsx scripts/recompute-companies.ts",
-    "apply-primary-cpv-filter": "tsx scripts/apply-primary-cpv-filter.ts"
+    "apply-primary-cpv-filter": "tsx scripts/apply-primary-cpv-filter.ts",
+    "backfill-notice-titles": "tsx scripts/backfill-notice-titles.ts"
   },
   "devDependencies": {
     "@aws-sdk/client-lambda": "^3.1193.0",

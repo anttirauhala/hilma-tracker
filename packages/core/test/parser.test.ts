@@ -187,7 +187,9 @@ describe('parseEFormsNotice (real framework notice with zero payable amount 2005
   });
 
   it('treats zero PayableAmount as unknown and uses the BT-271 root framework maximum', () => {
+    expect(zero.title).toBe('Verkkotallennusjärjestelmien hankinta');
     expect(zero.awards.length).toBeGreaterThan(0);
+    expect(zero.awards[0]?.noticeTitle).toBe('Verkkotallennusjärjestelmien hankinta');
     for (const award of zero.awards) {
       expect(award.value).toBeUndefined();
       expect(award.frameworkValue).toBeUndefined();

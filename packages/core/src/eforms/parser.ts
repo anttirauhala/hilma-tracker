@@ -23,8 +23,18 @@ import {
   type XmlRecord,
 } from './xml';
 
-export const PARSER_VERSION = '1.3.0';
+export const PARSER_VERSION = '1.4.0';
 export const NOTICE_SOURCE_BASE_URL = 'https://www.hankintailmoitukset.fi';
+
+const NOTICE_TYPE_PREFIX = /^\s*(?:JÄLKI[-\s]?ILMOITUS|Jälki[-\s]?ilmoitus)\s*[:\-–]?\s*/i;
+
+/** Normalises a notice title and strips common notice-type prefixes like "JÄLKI-ILMOITUS ". */
+export function cleanNoticeTitle(title: string | undefined): string | undefined {
+  if (!title) return undefined;
+  const normalized = title.replace(/\s+/g, ' ').trim();
+  const cleaned = normalized.replace(NOTICE_TYPE_PREFIX, '').trim();
+  return cleaned || normalized;
+}
 
 export interface NoticeSourceUrlInput {
   /** Hilma numeric notice id (primary key). */
@@ -396,7 +406,12 @@ export function parseEFormsNotice(xml: string, options: ParseEFormsOptions): Par
 
   const firstLot = Array.from(lots.values())[0];
   const titles = firstLot?.titles;
-  const title = firstLot?.title ?? options.searchTitle;
+  const rootProject = asRecord(root.ProcurementProject);
+  const rootNoticeTitle = pickLocalized(localizedText(rootProject?.Name));
+  const title =
+    cleanNoticeTitle(rootNoticeTitle) ??
+    cleanNoticeTitle(options.searchTitle) ??
+    firstLot?.title;
   const effectiveEFormsId = options.eFormsId ?? noticeNumber;
   const sourceUrl =
     options.sourceUrl ??
@@ -522,6 +537,7 @@ export function parseEFormsNotice(xml: string, options: ParseEFormsOptions): Par
             awardDate: contractInfo?.awardDate,
             lotId: lotId || lot?.lotId || '',
             lotResultId,
+            noticeTitle: title,
             lotTitle: lot?.title,
             lotDescription: lot?.description,
             cpvCodes,
