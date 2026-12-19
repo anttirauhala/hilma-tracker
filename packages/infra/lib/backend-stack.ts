@@ -42,6 +42,8 @@ const BACKEND_SRC = path.resolve(CURRENT_DIR, '../../../apps/backend/src');
 
 export class HilmaBackendStack extends Stack {
   public readonly apiEndpoint: string;
+  /** API Gateway host without scheme (for CloudFront origin domain), safe as a cross-stack token. */
+  public readonly apiDomain: string;
 
   constructor(scope: Construct, id: string, props: HilmaBackendStackProps) {
     super(scope, id, props);
@@ -269,6 +271,7 @@ export class HilmaBackendStack extends Stack {
       });
     }
     this.apiEndpoint = httpApi.apiEndpoint;
+    this.apiDomain = `${httpApi.httpApiId}.execute-api.${this.region}.${this.urlSuffix}`;
 
     // Rate limiting layer 1: API Gateway HTTP API stage throttling (sustained rate + burst).
     // HTTP API L2 does not expose throttling yet, so configure the default stage via L1.

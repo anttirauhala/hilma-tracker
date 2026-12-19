@@ -8,8 +8,8 @@ import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as s3deploy from 'aws-cdk-lib/aws-s3-deployment';
 
 export interface HilmaWebStackProps extends StackProps {
-  /** HTTP API endpoint from HilmaBackendStack (https://xxxx.execute-api...amazonaws.com). */
-  apiEndpoint: string;
+  /** API Gateway host without scheme (xxxx.execute-api.eu-north-1.amazonaws.com). */
+  apiDomain: string;
 }
 
 const CURRENT_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -28,7 +28,9 @@ export class HilmaWebStack extends Stack {
       autoDeleteObjects: true,
     });
 
-    const apiDomain = props.apiEndpoint.replace(/^https?:\/\//, '').replace(/\/+$/, '');
+    // Backend exposes the host separately: stripping "https://" from a cross-stack
+    // token at synth time does not work (the token is resolved by CloudFormation).
+    const apiDomain = props.apiDomain;
 
     // Short edge cache for the public read-only API: repeated identical queries are served
     // from CloudFront and never reach API Gateway/Lambda.

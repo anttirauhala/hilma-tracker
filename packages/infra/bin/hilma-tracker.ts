@@ -57,5 +57,5 @@ const backend = new HilmaBackendStack(app, 'HilmaBackendStack', {
 new HilmaWebStack(app, 'HilmaWebStack', {
   env,
   description: 'Hilma Tracker web (S3 + CloudFront with /api/* proxy)',
-  apiEndpoint: backend.apiEndpoint,
+  apiDomain: backend.apiDomain,
 });
