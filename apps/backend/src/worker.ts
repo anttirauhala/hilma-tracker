@@ -125,8 +125,16 @@ async function processRecord(rawBody: string): Promise<void> {
     affectedCompanyIds = result.affectedCompanyIds;
   }
 
+  const currentAwardCounts = new Map<string, number>();
+  for (const award of awardsToStore) {
+    currentAwardCounts.set(award.companyId, (currentAwardCounts.get(award.companyId) ?? 0) + 1);
+  }
+
   for (const companyId of affectedCompanyIds) {
-    await recomputeCompany(companyId);
+    await recomputeCompany(companyId, {
+      expectedNoticeId: noticeId,
+      expectedNoticeAwardCount: currentAwardCounts.get(companyId),
+    });
   }
 
   await putNotice({

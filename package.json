@@ -25,7 +25,8 @@
     "deploy:backend": "npm run build:web && npm run deploy:backend -w @hilma/infra",
     "deploy:web": "npm run build:web && npm run deploy:web -w @hilma/infra",
     "destroy": "npm run destroy -w @hilma/infra",
-    "dev:api": "tsx scripts/dev-api.ts"
+    "dev:api": "tsx scripts/dev-api.ts",
+    "recompute-companies": "tsx scripts/recompute-companies.ts"
   },
   "devDependencies": {
     "@aws-sdk/client-lambda": "^3.1193.0",

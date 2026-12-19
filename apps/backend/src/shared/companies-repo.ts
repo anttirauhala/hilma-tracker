@@ -13,6 +13,7 @@ import {
   decodeCursor,
   encodeCursor,
   getDocumentClient,
+  sleep,
   tables,
 } from './db';
 
@@ -178,12 +179,32 @@ export async function listCompanies(options: ListCompaniesOptions): Promise<List
   };
 }
 
+export interface RecomputeCompanyOptions {
+  /**
+   * Just-written notice id. Because CompanyAwards is a DynamoDB GSI (eventually
+   * consistent), retry until the expected awards from this notice are visible.
+   */
+  expectedNoticeId?: string;
+  expectedNoticeAwardCount?: number;
+}
+
 /**
  * Recomputes a company's aggregates from its awards and marks the summary dirty
  * when something changed. Idempotent: safe to call repeatedly.
  */
-export async function recomputeCompany(companyId: string): Promise<CompanyRecord | undefined> {
-  const awards = await fetchAllCompanyAwards(companyId, 1000);
+export async function recomputeCompany(
+  companyId: string,
+  options: RecomputeCompanyOptions = {},
+): Promise<CompanyRecord | undefined> {
+  let awards = await fetchAllCompanyAwards(companyId, 1000);
+  if (options.expectedNoticeId !== undefined && options.expectedNoticeAwardCount !== undefined) {
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const visible = awards.filter((award) => award.noticeId === options.expectedNoticeId).length;
+      if (visible >= options.expectedNoticeAwardCount) break;
+      await sleep(250 * 2 ** attempt);
+      awards = await fetchAllCompanyAwards(companyId, 1000);
+    }
+  }
   const existing = await getCompany(companyId);
   if (awards.length === 0) {
     if (existing) await deleteCompany(companyId);
