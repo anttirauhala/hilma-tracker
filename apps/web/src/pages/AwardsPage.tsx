@@ -55,7 +55,7 @@ export function AwardsPage() {
               : undefined
           }
         />
-        <label className="flex items-center gap-2 text-sm text-slate-600">
+        <label className="flex items-center gap-2 text-sm text-slate-600 sm:ml-auto sm:shrink-0">
           Toimiala
           <select
             value={category}

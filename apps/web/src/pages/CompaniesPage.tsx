@@ -65,23 +65,23 @@ export function CompaniesPage() {
               : undefined
           }
         />
-        <label className="flex items-center gap-2 text-sm text-slate-600">
-          Järjestys
-          <select
-            value={sort}
-            onChange={(event) => setSort(event.target.value)}
-            className="rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm shadow-sm outline-none focus:border-indigo-500"
-          >
-            {SORT_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        {total !== undefined && (
-          <span className="text-xs text-slate-500 sm:ml-auto">{total} yritystä</span>
-        )}
+        <div className="flex flex-wrap items-center gap-3 sm:ml-auto">
+          <label className="flex items-center gap-2 text-sm text-slate-600">
+            Järjestys
+            <select
+              value={sort}
+              onChange={(event) => setSort(event.target.value)}
+              className="rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm shadow-sm outline-none focus:border-indigo-500"
+            >
+              {SORT_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          {total !== undefined && <span className="text-xs text-slate-500">{total} yritystä</span>}
+        </div>
       </div>
 
       {query.isLoading ? (
