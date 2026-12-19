@@ -13,7 +13,7 @@ import type {
 export const DASHBOARD_WINDOW_MONTHS = 12;
 export const DASHBOARD_RECENT_DAYS = 30;
 export const DASHBOARD_RECENT_AWARD_LIMIT = 12;
-export const DASHBOARD_TOP_LIMIT = 5;
+export const DASHBOARD_TOP_LIMIT = 20;
 
 const MONTH_NAMES_FI = [
   'tammi',

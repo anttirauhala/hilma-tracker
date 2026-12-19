@@ -212,6 +212,32 @@ describe('buildDashboard', () => {
     expect(result.totals.awardCount).toBe(6);
   });
 
+  it('limits top buyers and companies to 20 by default', () => {
+    const many = Array.from({ length: 25 }, (_, index) => {
+      const companyId = `fi:${String(index + 1).padStart(7, '0')}-${index + 1}`;
+      return award({
+        noticeId: String(100 + index),
+        awardKey: 'a',
+        publicationDate: '2026-12-01',
+        value: { amount: (25 - index) * 1000, currency: 'EUR' },
+        companyId,
+        company: { companyId, name: `Company ${index + 1} Oy` },
+        buyer: { name: `Buyer ${index + 1}` },
+        cpvCodes: ['72200000'],
+      });
+    });
+
+    const result = buildDashboard(many, { now: NOW });
+    expect(result.topBuyers).toHaveLength(20);
+    expect(result.topCompanies).toHaveLength(20);
+    expect(result.topBuyers[0].name).toBe('Buyer 1');
+    expect(result.topBuyers[19].name).toBe('Buyer 20');
+    expect(result.topCompanies[0].name).toBe('Company 1 Oy');
+    expect(result.topCompanies[19].name).toBe('Company 20 Oy');
+    expect(result.totals.buyerCount).toBe(25);
+    expect(result.totals.companyCount).toBe(25);
+  });
+
   it('handles empty input', () => {
     const result = buildDashboard([], { now: NOW });
     expect(result.monthly).toHaveLength(12);
