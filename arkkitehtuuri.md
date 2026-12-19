@@ -283,8 +283,8 @@ flowchart TB
     end
 
     Build --> Cdk
-    SSM -.->|esiehto: parametri oltava olemassa| Backend
-    Backend -->|apiDomain (cross-stack token)| Web
+    SSM -.->|esiehto parametri oltava olemassa| Backend
+    Backend -->|apiDomain cross-stack token| Web
     Cdk --> Backend
     Cdk --> Web
     Backend --> Hilma
