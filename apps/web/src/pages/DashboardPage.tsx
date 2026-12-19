@@ -109,7 +109,7 @@ export function DashboardPage() {
         <KpiCard
           label="Voittoja 12 kk"
           value={formatNumber(totals.awardCount)}
-          hint={`Ilmoitettu EUR-arvo ${formatNumber(totals.valuedAwardCount)} voitolta`}
+          hint={`Arvo ilmoitettu ${formatNumber(totals.valuedAwardCount)}/${formatNumber(totals.awardCount)} voitolle`}
           accent="violet"
         />
         <KpiCard
