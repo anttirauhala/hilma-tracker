@@ -12,7 +12,7 @@ export function MainNav() {
   return (
     <nav
       aria-label="Päävalikko"
-      className="grid w-full grid-cols-4 gap-1.5 border-t border-white/10 bg-blue-950 p-2 sm:gap-2 sm:p-2.5"
+      className="grid w-full grid-cols-2 gap-1.5 border-t border-white/10 bg-blue-950 p-2 sm:grid-cols-4 sm:gap-2 sm:p-2.5"
     >
       <NavLink to="/" end className={navClass}>
         Dashboard
