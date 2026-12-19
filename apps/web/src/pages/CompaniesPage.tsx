@@ -126,7 +126,7 @@ export function CompaniesPage() {
                       </span>
                     )}
                   </div>
-                  <dl className="mt-3 grid grid-cols-2 gap-2 text-sm">
+                  <dl className="mt-3 grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
                     <div
                       className="rounded-xl border px-3 py-2"
                       style={{

@@ -17,8 +17,8 @@ export function AwardList({ awards }: { awards: AwardRecord[] }) {
         const category = categoryLabel(award.cpvCategory);
         return (
           <li key={`${award.noticeId}-${award.awardKey}`} className="py-4">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div className="min-w-0 flex-1">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+              <div className="min-w-0 sm:flex-1">
                 <a
                   href={award.sourceUrl}
                   target="_blank"
@@ -33,7 +33,7 @@ export function AwardList({ awards }: { awards: AwardRecord[] }) {
                   {formatDate(award.publicationDate ?? award.awardDate)}
                 </p>
               </div>
-              <div className="text-right">
+              <div className="sm:text-right">
                 <AwardValue award={award} variant="row" />
               </div>
             </div>
