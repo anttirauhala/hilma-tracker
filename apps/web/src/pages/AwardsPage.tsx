@@ -2,6 +2,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { fetchAwards } from '../api/client';
 import { RecentAwardCard } from '../components/RecentAwardCard';
+import { SearchField } from '../components/SearchField';
 import { EmptyState, ErrorState, LoadingState } from '../components/States';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { IT_CATEGORIES } from '../lib/format';
@@ -12,7 +13,7 @@ export function AwardsPage() {
   const [search, setSearch] = useState('');
   const trimmedSearch = search.trim();
   const debouncedSearch = useDebouncedValue(trimmedSearch, SEARCH_DEBOUNCE_MS);
-  const effectiveSearch = effectiveSearchTerm(debouncedSearch);
+  const effectiveSearch = trimmedSearch ? effectiveSearchTerm(debouncedSearch) : '';
   const searchTooShort = trimmedSearch.length > 0 && trimmedSearch.length < MIN_SEARCH_LENGTH;
 
   const query = useInfiniteQuery({
@@ -44,19 +45,16 @@ export function AwardsPage() {
       </div>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
-        <div className="w-full sm:max-w-md">
-          <input
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Hae ostajaa, otsikkoa, yritystä tai CPV-koodia…"
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm outline-none placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
-          />
-          {searchTooShort && (
-            <p className="mt-1 text-xs text-slate-500">
-              Kirjoita vähintään {MIN_SEARCH_LENGTH} merkkiä hakeaksesi.
-            </p>
-          )}
-        </div>
+        <SearchField
+          value={search}
+          onChange={setSearch}
+          placeholder="Hae ostajaa, otsikkoa, yritystä tai CPV-koodia…"
+          hint={
+            searchTooShort
+              ? `Kirjoita vähintään ${MIN_SEARCH_LENGTH} merkkiä hakeaksesi.`
+              : undefined
+          }
+        />
         <label className="flex items-center gap-2 text-sm text-slate-600">
           Toimiala
           <select
