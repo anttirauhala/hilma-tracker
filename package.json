@@ -1,0 +1,42 @@
+{
+  "name": "hilma-tracker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Seuraa suomalaisten julkisten IT-hankintojen voittajia Hilma-rajapinnasta ja generoi tekoäly-yhteenvetoja yrityksille.",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "probe": "tsx scripts/probe.ts",
+    "backfill": "tsx scripts/backfill.ts",
+    "test": "npm run test -w @hilma/core",
+    "typecheck": "npm run typecheck --workspaces --if-present && npm run typecheck:scripts",
+    "typecheck:scripts": "tsc --noEmit -p tsconfig.scripts.json",
+    "lint": "eslint .",
+    "build:web": "npm run build -w @hilma/web",
+    "dev:web": "npm run dev -w @hilma/web",
+    "synth": "npm run build:web && npm run synth -w @hilma/infra",
+    "deploy": "npm run build:web && npm run deploy -w @hilma/infra",
+    "deploy:backend": "npm run build:web && npm run deploy:backend -w @hilma/infra",
+    "deploy:web": "npm run build:web && npm run deploy:web -w @hilma/infra",
+    "destroy": "npm run destroy -w @hilma/infra",
+    "dev:api": "tsx scripts/dev-api.ts"
+  },
+  "devDependencies": {
+    "@aws-sdk/client-lambda": "^3.1193.0",
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.12",
+    "dotenv": "^18.0.10",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
+    "tsx": "^4.23.16",
+    "typescript": "5.9.3",
+    "typescript-eslint": "^8.76.0",
+    "@aws-sdk/client-bedrock-runtime": "^3.1193.0"
+  }
+}

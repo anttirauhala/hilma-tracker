@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ContractAwardNotice
+  xmlns="urn:oasis:names:specification:ubl:schema:xsd:ContractAwardNotice-2"
+  xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
+  xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"
+  xmlns:ext="urn:oasis:names:specification:ubl:schema:xsd:CommonExtensionComponents-2"
+  xmlns:efac="http://data.europa.eu/p27/eforms-ubl-extension-aggregate-components/1"
+  xmlns:efbc="http://data.europa.eu/p27/eforms-ubl-extension-basic-components/1"
+  xmlns:efext="http://data.europa.eu/p27/eforms-ubl-extensions/1">
+  <ext:UBLExtensions>
+    <ext:UBLExtension>
+      <ext:ExtensionContent>
+        <efext:EformsExtension>
+          <efac:Organizations>
+            <efac:Organization>
+              <efac:Company>
+                <cac:PartyIdentification><cbc:ID schemeName="organization">ORG-0001</cbc:ID></cac:PartyIdentification>
+                <cac:PartyName><cbc:Name languageID="FIN">Helsingin kaupunki</cbc:Name></cac:PartyName>
+                <cac:PartyLegalEntity><cbc:CompanyID>0201256-6</cbc:CompanyID></cac:PartyLegalEntity>
+                <cac:PostalAddress><cac:Country><cbc:IdentificationCode listName="country">FIN</cbc:IdentificationCode></cac:Country></cac:PostalAddress>
+              </efac:Company>
+            </efac:Organization>
+            <efac:Organization>
+              <efac:Company>
+                <cac:PartyIdentification><cbc:ID schemeName="organization">ORG-0002</cbc:ID></cac:PartyIdentification>
+                <cac:PartyName><cbc:Name languageID="FIN">Malliohjelmisto Oy</cbc:Name></cac:PartyName>
+                <cac:PartyLegalEntity><cbc:CompanyID>1234567-8</cbc:CompanyID></cac:PartyLegalEntity>
+                <cac:PostalAddress><cac:Country><cbc:IdentificationCode listName="country">FIN</cbc:IdentificationCode></cac:Country></cac:PostalAddress>
+              </efac:Company>
+            </efac:Organization>
+            <efac:Organization>
+              <efac:Company>
+                <cac:PartyIdentification><cbc:ID schemeName="organization">ORG-0003</cbc:ID></cac:PartyIdentification>
+                <cac:PartyName><cbc:Name languageID="FIN">Konsulttikumppani Oy</cbc:Name></cac:PartyName>
+                <cac:PartyLegalEntity><cbc:CompanyID>FI23456789</cbc:CompanyID></cac:PartyLegalEntity>
+              </efac:Company>
+            </efac:Organization>
+            <efac:Organization>
+              <efac:Company>
+                <cac:PartyIdentification><cbc:ID schemeName="organization">ORG-0004</cbc:ID></cac:PartyIdentification>
+                <cac:PartyName><cbc:Name languageID="FIN">Nordic Cloud AB</cbc:Name></cac:PartyName>
+                <cac:PartyLegalEntity><cbc:CompanyID>SE556123456701</cbc:CompanyID></cac:PartyLegalEntity>
+                <cac:PostalAddress><cac:Country><cbc:IdentificationCode listName="country">SWE</cbc:IdentificationCode></cac:Country></cac:PostalAddress>
+              </efac:Company>
+            </efac:Organization>
+          </efac:Organizations>
+          <efac:NoticeResult>
+            <cbc:TotalAmount currencyID="EUR">150000.00</cbc:TotalAmount>
+            <efac:SettledContract>
+              <cbc:ID schemeName="contract">CON-0001</cbc:ID>
+              <cbc:AwardDate>2026-11-02+02:00</cbc:AwardDate>
+              <cbc:IssueDate>2026-11-05+02:00</cbc:IssueDate>
+              <cbc:Title languageID="FIN">Ohjelmistokehityksen puitesopimus</cbc:Title>
+              <cbc:URI>https://example.fi/sopimus/1</cbc:URI>
+              <efbc:ContractFrameworkIndicator>true</efbc:ContractFrameworkIndicator>
+              <efac:ContractReference><cbc:ID>HEL-2026-001</cbc:ID></efac:ContractReference>
+            </efac:SettledContract>
+            <efac:LotResult>
+              <cbc:ID>RES-0001</cbc:ID>
+              <cbc:TenderResultCode listName="winner-selection-status">selec-w</cbc:TenderResultCode>
+              <efac:TenderLot><cbc:ID schemeName="Lot">LOT-0001</cbc:ID></efac:TenderLot>
+              <efac:LotTender><cbc:ID>TEN-0001</cbc:ID></efac:LotTender>
+              <efac:SettledContract><cbc:ID schemeName="contract">CON-0001</cbc:ID></efac:SettledContract>
+            </efac:LotResult>
+            <efac:LotResult>
+              <cbc:ID>RES-0002</cbc:ID>
+              <cbc:TenderResultCode listName="winner-selection-status">selec-w</cbc:TenderResultCode>
+              <efac:TenderLot><cbc:ID schemeName="Lot">LOT-0002</cbc:ID></efac:TenderLot>
+              <efac:LotTender><cbc:ID>TEN-0002</cbc:ID></efac:LotTender>
+            </efac:LotResult>
+            <efac:LotResult>
+              <cbc:ID>RES-0003</cbc:ID>
+              <cbc:TenderResultCode listName="winner-selection-status">clos-nw</cbc:TenderResultCode>
+              <efac:TenderLot><cbc:ID schemeName="Lot">LOT-0003</cbc:ID></efac:TenderLot>
+            </efac:LotResult>
+            <efac:LotTender>
+              <cbc:ID>TEN-0001</cbc:ID>
+              <efac:TenderingParty><cbc:ID schemeName="tendering-party">TPA-0001</cbc:ID></efac:TenderingParty>
+              <efac:TenderLot><cbc:ID schemeName="Lot">LOT-0001</cbc:ID></efac:TenderLot>
+              <cac:LegalMonetaryTotal><cbc:PayableAmount currencyID="EUR">120000.00</cbc:PayableAmount></cac:LegalMonetaryTotal>
+            </efac:LotTender>
+            <efac:LotTender>
+              <cbc:ID>TEN-0002</cbc:ID>
+              <efac:TenderingParty><cbc:ID schemeName="tendering-party">TPA-0002</cbc:ID></efac:TenderingParty>
+              <efac:TenderLot><cbc:ID schemeName="Lot">LOT-0002</cbc:ID></efac:TenderLot>
+              <cac:LegalMonetaryTotal><cbc:PayableAmount currencyID="EUR">30000.00</cbc:PayableAmount></cac:LegalMonetaryTotal>
+            </efac:LotTender>
+            <efac:TenderingParty>
+              <cbc:ID schemeName="tendering-party">TPA-0001</cbc:ID>
+              <cbc:Name languageID="FIN">Malliohjelmisto Oy ja Konsulttikumppani Oy</cbc:Name>
+              <efac:Tenderer>
+                <cbc:ID schemeName="organization">ORG-0002</cbc:ID>
+                <efbc:GroupLeadIndicator>true</efbc:GroupLeadIndicator>
+              </efac:Tenderer>
+              <efac:Tenderer>
+                <cbc:ID schemeName="organization">ORG-0003</cbc:ID>
+                <efbc:GroupLeadIndicator>false</efbc:GroupLeadIndicator>
+              </efac:Tenderer>
+            </efac:TenderingParty>
+            <efac:TenderingParty>
+              <cbc:ID schemeName="tendering-party">TPA-0002</cbc:ID>
+              <efac:Tenderer>
+                <cbc:ID schemeName="organization">ORG-0004</cbc:ID>
+                <efbc:GroupLeadIndicator>true</efbc:GroupLeadIndicator>
+              </efac:Tenderer>
+            </efac:TenderingParty>
+
+          </efac:NoticeResult>
+        </efext:EformsExtension>
+      </ext:ExtensionContent>
+    </ext:UBLExtension>
+  </ext:UBLExtensions>
+  <cbc:ID schemeName="notice-id">2026-123456</cbc:ID>
+  <cbc:IssueDate>2026-11-06+02:00</cbc:IssueDate>
+  <cbc:VersionID>01</cbc:VersionID>
+  <cbc:NoticeTypeCode listName="contract-award-notice">can-standard</cbc:NoticeTypeCode>
+  <cac:ContractingParty>
+    <cac:Party>
+      <cac:PartyIdentification><cbc:ID schemeName="organization">ORG-0001</cbc:ID></cac:PartyIdentification>
+    </cac:Party>
+  </cac:ContractingParty>
+  <cac:ProcurementProjectLot>
+    <cbc:ID schemeName="Lot">LOT-0001</cbc:ID>
+    <cac:ProcurementProject>
+      <cbc:Name languageID="FIN">Ohjelmistokehityspalvelut</cbc:Name>
+      <cbc:Name languageID="SWE">Programvaruutvecklingstjänster</cbc:Name>
+      <cbc:Description languageID="FIN">Ohjelmistokehityksen asiantuntijapalvelut.</cbc:Description>
+      <cbc:ProcurementTypeCode listName="contract-nature">services</cbc:ProcurementTypeCode>
+      <cac:MainCommodityClassification>
+        <cbc:ItemClassificationCode listName="cpv">72200000</cbc:ItemClassificationCode>
+      </cac:MainCommodityClassification>
+      <cac:AdditionalCommodityClassification>
+        <cbc:ItemClassificationCode listName="cpv">72000000</cbc:ItemClassificationCode>
+      </cac:AdditionalCommodityClassification>
+      <cac:RealizedLocation>
+        <cac:Address>
+          <cbc:CountrySubentityCode listName="nuts">FI1B1</cbc:CountrySubentityCode>
+          <cac:Country><cbc:IdentificationCode listName="country">FIN</cbc:IdentificationCode></cac:Country>
+        </cac:Address>
+      </cac:RealizedLocation>
+    </cac:ProcurementProject>
+  </cac:ProcurementProjectLot>
+  <cac:ProcurementProjectLot>
+    <cbc:ID schemeName="Lot">LOT-0002</cbc:ID>
+    <cac:ProcurementProject>
+      <cbc:Name languageID="FIN">Työasemat</cbc:Name>
+      <cbc:ProcurementTypeCode listName="contract-nature">supplies</cbc:ProcurementTypeCode>
+      <cac:MainCommodityClassification>
+        <cbc:ItemClassificationCode listName="cpv">30200000</cbc:ItemClassificationCode>
+      </cac:MainCommodityClassification>
+    </cac:ProcurementProject>
+  </cac:ProcurementProjectLot>
+  <cac:ProcurementProjectLot>
+    <cbc:ID schemeName="Lot">LOT-0003</cbc:ID>
+    <cac:ProcurementProject>
+      <cbc:Name languageID="FIN">Ei myönnetty hanke</cbc:Name>
+      <cac:MainCommodityClassification>
+        <cbc:ItemClassificationCode listName="cpv">72200000</cbc:ItemClassificationCode>
+      </cac:MainCommodityClassification>
+    </cac:ProcurementProject>
+  </cac:ProcurementProjectLot>
+</ContractAwardNotice>

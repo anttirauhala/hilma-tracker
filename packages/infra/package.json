@@ -1,0 +1,24 @@
+{
+  "name": "@hilma/infra",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "synth": "cdk synth",
+    "deploy": "cdk deploy --all --require-approval never",
+    "deploy:backend": "cdk deploy HilmaBackendStack --require-approval never",
+    "deploy:web": "cdk deploy HilmaWebStack --require-approval never",
+    "destroy": "cdk destroy --all --force",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "aws-cdk-lib": "^2.279.0",
+    "constructs": "^10.8.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "aws-cdk": "^2.1151.0",
+    "esbuild": "^0.28.2",
+    "typescript": "5.9.3"
+  }
+}

@@ -1,0 +1,12 @@
+node_modules/
+dist/
+cdk.out/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+coverage/
+*.log
+.DS_Store
+scripts/out/
+packages/infra/cdk.context.json

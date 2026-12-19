@@ -1,0 +1,48 @@
+@import "tailwindcss";
+
+body {
+  background-color: #f8fafc;
+  color: #0f172a;
+}
+
+@keyframes chart-rise {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes chart-grow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.chart-rise {
+  transform-origin: bottom;
+  animation: chart-rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.chart-rise-svg {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: chart-rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.chart-grow {
+  transform-origin: left;
+  animation: chart-grow 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chart-rise,
+  .chart-rise-svg,
+  .chart-grow {
+    animation: none;
+  }
+}
