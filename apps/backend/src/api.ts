@@ -5,6 +5,7 @@ import {
   buildDashboard,
   dashboardWindowStart,
   itCategoryById,
+  type AwardRecord,
   type AwardsResponse,
   type CompaniesResponse,
   type CompanyDetailResponse,
@@ -87,19 +88,45 @@ async function handleCompanyDetail(companyId: string): Promise<APIGatewayProxyRe
   return jsonResponse(200, response, CACHE_HEADERS);
 }
 
+const AWARDS_FILTER_SCAN_LIMIT = 10_000;
+
+function awardMatchesText(award: AwardRecord, text: string): boolean {
+  return [
+    award.noticeTitle,
+    award.lotTitle,
+    award.contract?.title,
+    award.company.name,
+    award.buyer?.name,
+    ...(award.cpvCodes ?? []),
+  ]
+    .filter((value): value is string => !!value)
+    .some((value) => value.toLowerCase().includes(text));
+}
+
 async function handleAwards(query: Query): Promise<APIGatewayProxyResultV2> {
   const limit = clampInt(query.limit, 30, 1, 100);
-  const exclusiveStartKey = decodeCursor<Record<string, unknown>>(query.cursor);
-  const page = await queryFeedAwards({
-    limit,
-    exclusiveStartKey,
-    from: normalizeDate(query.from),
-    to: normalizeDate(query.to),
-  });
-
-  let items = page.items;
-
   const category = itCategoryById(query.category);
+  const cpv = query.cpv?.replace(/\D/g, '');
+  const text = query.q?.trim().toLowerCase();
+  const from = normalizeDate(query.from);
+  const to = normalizeDate(query.to);
+
+  if (!category && !cpv && !text) {
+    const exclusiveStartKey = decodeCursor<Record<string, unknown>>(query.cursor);
+    const page = await queryFeedAwards({ limit, exclusiveStartKey, from, to });
+    const response: AwardsResponse = {
+      items: page.items,
+      nextCursor: page.lastKey ? encodeCursor(page.lastKey) : null,
+      count: page.items.length,
+    };
+    return jsonResponse(200, response, CACHE_HEADERS);
+  }
+
+  // Filters are applied in memory over all awards in the date range so a
+  // search/filter is not limited to the first 30-row DynamoDB page.
+  const offset = Math.max(0, decodeCursor<{ o?: number }>(query.cursor)?.o ?? 0);
+  let items = await fetchFeedAwards({ from, to, maxItems: AWARDS_FILTER_SCAN_LIMIT });
+
   if (category) {
     items = items.filter(
       (award) =>
@@ -108,24 +135,16 @@ async function handleAwards(query: Query): Promise<APIGatewayProxyResultV2> {
     );
   }
 
-  if (query.cpv) {
-    const cpv = query.cpv.replace(/\D/g, '');
-    if (cpv) items = items.filter((award) => award.cpvCodes.some((code) => code.startsWith(cpv)));
-  }
+  if (cpv) items = items.filter((award) => award.cpvCodes.some((code) => code.startsWith(cpv)));
 
-  const text = query.q?.trim().toLowerCase();
-  if (text) {
-    items = items.filter((award) =>
-      [award.lotTitle, award.contract?.title, award.company.name, award.buyer?.name, ...(award.cpvCodes ?? [])]
-        .filter((value): value is string => !!value)
-        .some((value) => value.toLowerCase().includes(text)),
-    );
-  }
+  if (text) items = items.filter((award) => awardMatchesText(award, text));
 
+  const page = items.slice(offset, offset + limit);
+  const nextOffset = offset + page.length;
   const response: AwardsResponse = {
-    items,
-    nextCursor: page.lastKey ? encodeCursor(page.lastKey) : null,
-    count: items.length,
+    items: page,
+    nextCursor: nextOffset < items.length ? encodeCursor({ o: nextOffset }) : null,
+    count: page.length,
   };
   return jsonResponse(200, response, CACHE_HEADERS);
 }

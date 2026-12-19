@@ -530,7 +530,14 @@ function awardsHandler(ctx: ApiContext, params: URLSearchParams): { status: numb
   if (cpv) items = items.filter((award) => award.cpvCodes.some((code) => code.startsWith(cpv)));
   if (text) {
     items = items.filter((award) =>
-      [award.lotTitle, award.contract?.title, award.company.name, award.buyer?.name, ...(award.cpvCodes ?? [])]
+      [
+        award.noticeTitle,
+        award.lotTitle,
+        award.contract?.title,
+        award.company.name,
+        award.buyer?.name,
+        ...(award.cpvCodes ?? []),
+      ]
         .filter((value): value is string => !!value)
         .some((value) => value.toLowerCase().includes(text)),
     );
