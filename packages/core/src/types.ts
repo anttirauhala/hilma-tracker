@@ -212,6 +212,11 @@ export interface SearchNotice {
   procedureType?: string;
   procurementTypeCode?: string;
   estimatedValue?: number;
+  currency?: string;
+  deadline?: string;
+  isPlan?: boolean;
+  isCancelled?: boolean;
+  isCorrigendum?: boolean;
   eFormsId?: string;
   procedureId?: number;
   procurementDocumentsUrl?: string;
@@ -276,6 +281,52 @@ export interface AwardsResponse {
   items: AwardRecord[];
   nextCursor?: string | null;
   count?: number;
+}
+
+/**
+ * An open IT procurement notice (Hilma ContractNotice) that is still accepting
+ * tenders. Stored in its own table so the UI can browse currently open tenders.
+ */
+export interface OpenNoticeRecord {
+  noticeId: string;
+  procedureId?: string;
+  eFormsId?: string;
+  titleFi?: string;
+  titleEn?: string;
+  descriptionFi?: string;
+  buyer?: PartyRef;
+  cpvCodes: string[];
+  cpvCategory?: string;
+  nutsCodes?: string[];
+  /** Publication date (when the competition was opened/published), YYYY-MM-DD. */
+  publishedDate?: string;
+  /** Submission deadline as ISO timestamp from Hilma expirationDate. */
+  deadline: string;
+  /** Deadline as YYYY-MM-DD for display. */
+  deadlineDate?: string;
+  estimatedValue?: number;
+  currency?: string;
+  procedureType?: string;
+  procurementTypeCode?: string;
+  procurementDocumentsUrl?: string;
+  sourceUrl: string;
+  mainType?: string;
+  createdAt: string;
+  updatedAt: string;
+  /** Internal DynamoDB GSI values (set by the backend before persisting). */
+  feedKey?: string;
+  feedSort?: string;
+  /** DynamoDB TTL (epoch seconds), after the submission deadline. */
+  expiresAt?: number;
+}
+
+export type OpenNoticeSort = 'deadline' | 'published' | 'value';
+
+export interface OpenNoticesResponse {
+  items: OpenNoticeRecord[];
+  nextCursor?: string | null;
+  count?: number;
+  total?: number;
 }
 
 // ---------------------------------------------------------------------------

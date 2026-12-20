@@ -29,6 +29,10 @@ Hilma search API (POST /avp/eformnotices/docs/search)
   Summary Lambda (päivittäin 05:00 UTC)
         └─ Bedrock Converse API → yrityksen suomenkielinen yhteenveto (cache inputHashilla)
 
+  OpenSync Lambda (joka 6. tunti)
+        └─ Hilma search ContractNotices (12 kk julkaisuikkuna, vain avoimet IT-ilmoitukset)
+        └─ DynamoDB OpenNotices (vain avoimet; suljetut/perutut poistetaan)
+
   Selain (React SPA CloudFrontista)
         └─ /api/* → CloudFront → API Gateway HTTP API → API Lambda → DynamoDB
 ```
@@ -43,7 +47,8 @@ packages/core/      Jaettu logiikka: Hilma-client, eForms-parseri, CPV-säännö
 packages/infra/     AWS CDK -sovellus: HilmaBackendStack + HilmaWebStack
 apps/backend/       Lambda-handlerit: sync, worker, summary, api + jaetut repositoryt
 apps/web/           React + Vite + TypeScript + Tailwind -dashboard (Dashboard, Yritykset, Voitot, Tietoa)
-scripts/            probe.ts (API-varmistus), backfill.ts (historian lataus), dev-api.ts (paikallinen dev-API)
+scripts/            probe.ts (API-varmistus), backfill.ts (historian lataus), backfill-open.ts (avoimet kilpailutukset),
+                    dev-api.ts (paikallinen dev-API)
 docs/               hilma-api.md (rajapintamuistiinpanot ja eForms-polut)
 ```
 
@@ -96,7 +101,7 @@ AWS_PROFILE=t360 npm run deploy
 
 | Stack | Sisältö |
 |---|---|
-| `HilmaBackendStack` | 4 DynamoDB-taulua + GSI:t, S3-raaka-arkisto, SQS + DLQ, sync/worker/summary/api-Lambdat (Node 24), EventBridge Scheduler -ajastukset, HTTP API, CloudWatch-hälytykset + SNS |
+| `HilmaBackendStack` | 5 DynamoDB-taulua + GSI:t, S3-raaka-arkisto, SQS + DLQ, sync/worker/open-sync/summary/api-Lambdat (Node 24), EventBridge Scheduler -ajastukset, HTTP API, CloudWatch-hälytykset + SNS |
 | `HilmaWebStack` | S3-sivusto + CloudFront (OAC), `/api/*`-proxy API Gatewayhin, SPA-reititys (403/404 → index.html) |
 
 Hyödylliset vaihtoehdot:
@@ -133,6 +138,14 @@ AWS_PROFILE=t360 npm run backfill -- --from 2025-12-01
 
 Backfill **ei** siirrä sync-watermarkia taaksepäin. Työjonon purkaminen kestää hetken (worker concurrency 2, kunnioittaa Hilman pyyntörajoja, 429 → backoff + retry).
 
+Avoimien kilpailutusten 12 kk backfill (julkaisupäivä `datePublished` viimeisten 365 päivän ajalta, vain yhä avoimet IT-ilmoitukset; suljetut/perutut poistetaan):
+
+```bash
+AWS_PROFILE=t360 npm run backfill:open
+```
+
+Aja tämä deployn jälkeen, jotta `OpenNotices`-taulu täyttyy. Ajastettu `OpenSync` päivittää avoimet kilpailutukset sen jälkeen 6 tunnin välein.
+
 ### 6. Ensimmäiset AI-yhteenvedot
 
 Summary-ajo on ajastettu päivittäin klo 05:00 UTC (07:00/08:00 Suomen aikaa). Heti backfillin jälkeen voit ajaa sen käsin (käsittelee enintään `SUMMARY_BATCH_SIZE=40` yritystä per kutsu):
@@ -163,7 +176,7 @@ VITE_API_PROXY_TARGET=http://localhost:8787 npm run dev:web
 
 - Ensimmäinen käynnistys hakee ilmoitusten XML:t Hilmasta (`--concurrency` rinnakkain); seuraavat käynnistykset käyttävät välimuistia. `--refresh` hakee XML:t uudelleen.
 - Yhteenvedot ovat oletuksena deterministisiä (`local-fallback`); `--bedrock` generoi ne Amazon Bedrockilla (vaatii AWS-tunnukset ja mallin käyttöoikeuden, käyttää `BEDROCK_MODEL_ID`-mallia).
-- Paikallinen API palvelee samat endpointit (`/api/companies`, `/api/companies/{id}`, `/api/awards`, `/api/dashboard`, `/api/meta`) ja vastausmuodot kuin AWS-toteutus, joten fronttia voi kehittää ilman deployta.
+- Paikallinen API palvelee samat endpointit (`/api/companies`, `/api/companies/{id}`, `/api/awards`, `/api/open-notices`, `/api/dashboard`, `/api/meta`) ja vastausmuodot kuin AWS-toteutus, joten fronttia voi kehittää ilman deployta. Avoimet kilpailutukset haetaan paikallisessa APIssa suoraan Hilmasta 12 kk julkaisuikkunalla.
 - React-sovelluksen reitit: `/` = Dashboard (oletusnäkymä), `/yritykset` = yrityslista, `/voitot` = voittolista, `/yritys/{id}` = yrityssivu, `/tietoa` = tietosivu.
 
 **Deployed API:a vasten:**
@@ -185,6 +198,7 @@ VITE_API_PROXY_TARGET=https://<api-id>.execute-api.eu-north-1.amazonaws.com npm 
 | `npm run deploy` | Buildaa webin ja deployaa molemmat stackit |
 | `npm run deploy:backend` / `deploy:web` | Deployaa yksittäisen stackin |
 | `npm run backfill -- --days 365` | Historian lataus sync-Lambdan kautta |
+| `npm run backfill:open` | Avoimien IT-kilpailutusten 12 kk backfill (julkaisupäivä, vain avoimet) |
 | `npm run destroy` | Tuhoaa stackit (data on uudelleenladattavissa Hilmasta) |
 
 ## Miten data muodostuu
@@ -202,6 +216,7 @@ VITE_API_PROXY_TARGET=https://<api-id>.execute-api.eu-north-1.amazonaws.com npm 
 5. **Idempotenssi ja korjausilmoitukset:** `Notices`-taulun `contentHash` (hakumetatiedot) ja XML:n `xmlHash` tunnistavat muutokset. `replaceNoticeAwards` upserttaa uudet voittorivit ja poistaa vanhentuneet. Raaka-XML arkistoidaan S3:een (`raw/YYYY/MM/<noticeId>.xml.gz`), joten uudelleenparsinta ei vaadi uusia API-kutsuja.
 6. **AI-yhteenvedot:** `Summary`-Lambda laskee yrityksen faktat ja `summaryInputHash`in. Jos data ei ole muuttunut ja yhteenveto on olemassa, se vain kuittaa `summaryDue`-lipun ilman uutta mallikutsua. Prompti kieltää keksimästä tietoja ja määrää kohtelemaan ilmoitustekstejä datana; kolmen epäonnistumisen jälkeen käytetään determinististä varatekstiä (`fallbackSummaryFi`).
 7. **Puitejärjestelyt ja kansalliset arvot:** eForms-puitejärjestelyissä voittavan tarjouksen arvoa (BT-720) ei yleensä julkaista, ja `PayableAmount` voi olla `0` (`ValueKnownIndicator=false`) — nollat tulkitaan ”arvo ei tiedossa” -tilaksi. Parser poimii erikseen osa-alueen puitejärjestelyn enimmäisarvon (`efac:FrameworkAgreementValues/cbc:MaximumValueAmount` → `frameworkValue`) ja koko hankinnan BT-271-arvon (ensisijaisesti root-tason `RequestedTenderTotal/.../efbc:FrameworkMaximumAmount`, fallback `NoticeResult/OverallMaximumFrameworkContractsAmount` → `noticeFrameworkValue`), jotka näytetään ”Puitejärjestelyn enimmäisarvo” -merkinnällä eikä lasketa sopimusarvoon tai dashboardin summiin. Jos eForms-arvot puuttuvat, sopimuksen arvo otetaan kansallisen lisäosan `NationalExtension/NoticeResult/SettledContracts/SettledContract/ContractValueAmount` -kentästä sopimustunnuksen (`CON-…`) perusteella.
+8. **Avoimet kilpailutukset:** `OpenSync`-Lambda hakee Hilman hakuidxistä `mainType eq 'ContractNotices'`, `eFormsId ne null`, `isPlan eq false`, `isCancelled eq false`, julkaisupäivä (`datePublished`) viimeisten 12 kk ajalta ja `expirationDate gt now`. IT-suodatus on sama CPV-prefix-lista kuin tuloksissa. Vain yhä avoimet ilmoitukset tallennetaan `OpenNotices`-tauluun; korjaavat ilmoitukset dedupeataan `procedureId`:n mukaan uusimpaan versioon, ja suljetut/perutut poistetaan prune-vaiheessa (lisäksi TTL varmistaa siivouksen). API tarjoaa listauksen `/api/open-notices`-endpointista (suodattimet `q`, `category`, `cpv`, lajittelu `deadline|published|value`).
 
 ## Konfiguraatio (CDK context / env)
 
@@ -221,7 +236,7 @@ VITE_API_PROXY_TARGET=https://<api-id>.execute-api.eu-north-1.amazonaws.com npm 
 
 - **AWS:** DynamoDB on-demand, Lambda, SQS, EventBridge Scheduler, S3 ja CloudFront ovat harrastetasolla käytännössä ilmaisia. Bedrock Nova Litella yritysyhteenvedot maksavat tyypillisesti kymmeniä senttejä kuukaudessa. Suositus: aseta AWS Budgets -hälytys (esim. 10 $/kk).
 - **Hilma API:** ilmainen, kaupallinen käyttö sallittu, pyyntömäärät rajoitettuja ja tarkat rajat julkaisemattomia. Tästä syystä: 6 h pollaus, 48 h overlap, worker-concurrency 2, 429/5xx backoff Retry-Afteria kunnioittaen ja raaka-arkisto S3:ssa.
-- **Datakattavuus:** vain eForms-jälki-ilmoitukset (n. 95 % jälki-ilmoituksista; 30 vrk: 886/930). Kansalliset ei-eForms-ilmoitukset (`eFormsId` null) ohitetaan, koska niiden read-endpointia ei löytynyt tässä API-tuotteessa. Arvot ovat ilmoitettuja tarjous-/sopimusarvoja (BT-720), eivät toteutuneita kuluja; BT-161 löytyy lisäksi `noticeTotalValue`-kentästä. Osa arvoista voi puuttua.
+- **Datakattavuus:** vain eForms-jälki-ilmoitukset (n. 95 % jälki-ilmoituksista; 30 vrk: 886/930). Kansalliset ei-eForms-ilmoitukset (`eFormsId` null) ohitetaan, koska niiden read-endpointia ei löytynyt tässä API-tuotteessa. Arvot ovat ilmoitettuja tarjous-/sopimusarvoja (BT-720), eivät toteutuneita kuluja; BT-161 löytyy lisäksi `noticeTotalValue`-kentästä. Osa arvoista voi puuttua. Avoimissa kilpailutuksissa vastaavasti vain eForms-`ContractNotices`, joiden `cpvCodes` osuvat samaan IT-watchlistiin; 12 kk backfill rajataan julkaisupäivän mukaan ja vain yhä avoimet säilytetään.
 - **AI:** yhteenvedot ovat generoituja eivätkä virallisia; UI näyttää aina varoituksen ja linkin alkuperäiseen Hilma-ilmoitukseen.
 
 ## Tietoturva ja väärinkäytön esto
@@ -229,7 +244,7 @@ VITE_API_PROXY_TARGET=https://<api-id>.execute-api.eu-north-1.amazonaws.com npm 
 **Lambda-kutsut:** API-Lambdaa ei voi kutsua suoraan julkisesti — Function URL:ia ei ole eikä Lambdaan ole julkista `lambda:InvokeFunction`-oikeutta. Lambda-permissio on vain API Gatewayn reiteillä (Principal `apigateway.amazonaws.com` + SourceArn per reitti). Sync- ja Summary-Lambdat kutsuvat vain EventBridge Schedulerin IAM-roolista ja Worker vain SQS:n event source mappingin kautta. AWS-tilin sisällä suora kutsu on IAM:n hallinnassa (kuten AWS:ssä aina); ulkopuolisilta tileiltä ei ole oikeuksia.
 
 **API Gateway edessä ja kutsurajat:**
-- Julkinen API on API Gateway HTTP API, jossa vain `GET`-reitit (`/api/companies`, `/api/companies/{id}`, `/api/awards`, `/api/dashboard`, `/api/meta`). Tuotannossa liikenne kulkee CloudFrontin kautta samasta originista.
+- Julkinen API on API Gateway HTTP API, jossa vain `GET`-reitit (`/api/companies`, `/api/companies/{id}`, `/api/awards`, `/api/open-notices`, `/api/dashboard`, `/api/meta`). Tuotannossa liikenne kulkee CloudFrontin kautta samasta originista.
 - API Gateway -stagen throttlaus: oletuksena **10 req/s** ja **burst 50** (`apiThrottleRateLimit`, `apiThrottleBurstLimit`). Ylimenevät pyynnöt saavat HTTP 429 eivätkä etene Lambdaan.
 - API-Lambdan **reserved concurrency = 10** (`apiReservedConcurrency`): rinnakkaisten kutsujen yläraja, estää kustannusten hallitsemattoman kasvun. Riittää hyvin: yksi sivunlataus tekee 1–2 API-kutsua ja CloudFront + React Queryn 60 s välimuisti vähentävät backend-osumia; piikkikäytössä rajoja voi nostaa contextilla.
 - CloudFrontin `/api/*`-välimuisti: 30–300 s (origin `Cache-Control` 60 s / 300 s mukaan), kyselyparametrit cache-avaimessa → toistuvat samat kyselyt palvellaan edgeistä eivätkä kuormita API Gatewayta/Lambdaa.

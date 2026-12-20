@@ -65,7 +65,8 @@ Käytetyt kentät: `noticeId, titleFi/Sv/En, organisationNameFi, organisationNat
 Huomiot:
 
 - `mainType`-arvot: `ContractNotices` (hankintailmoitus), `ContractAwardNotices` (jälki-ilmoitus), `PlanNotices`. Voittajat löytyvät **vain jälki-ilmoituksista**.
-- Hakuidx ei sisällä voittajia eikä koko ilmoituksen sisältöä.
+- **Voimassa olevat kilpailutukset (testattu 20.12.2026):** suodatin `mainType eq 'ContractNotices' and isPlan eq false and isCancelled eq false and expirationDate gt 2026-12-20T00:00:00Z` palautti 1501 osumaa. Käytä `expirationDate`-kenttää (sama arvo kuin `deadline` kentässä testatuissa ilmoituksissa). `PlanNotices` / `mainType=ProcurementPlan` ovat ennakkotietoja, `PriorInformationNotices` ennakkoilmoituksia ja `ContractAwardNotices` jälki-ilmoituksia – jätä ne pois, jos haet vain käynnissä olevia kilpailutuksia. Jos tarvitset täyden eForms XML:n, rajaa lisäksi `eFormsId ne null`. Huomioi korjaavat ilmoitukset (`isCorrigendum`) ja dedupe tarvittaessa `procedureId`:n / `datePublished`:n mukaan.
+- Hakuidx ei sisällä koko ilmoituksen sisältöä. **Havainto 20.12.2026:** tuotannon indeksi on `eformnotices-v2`, ja siellä näyttää olevan myös kentät `winnerOrganisations`, `lots`, `planId`, `isPlan`, `isEForms`, `isCorrigendum`, `isCancelled` ym. Voittajatietoihin ei silti pidä nojata sokeasti: täysi eForms XML haetaan edelleen read-endpointista, ja kenttien täyttö kannattaa varmistaa testillä ennen kuin XML-lukuja karsitaan.
 - `cpvCodes` voi olla merkkijono (pilkku-/välilyöntieroteltu) tai taulukko → normalisoi regexillä `\b\d{8}\b`.
 - Päivämäärät OData-suodattimessa ISO-muodossa ilman lainausmerkkejä (esim. `datePublished ge 2026-11-01T00:00:00.000Z`).
 - Indeksissä on myös ei-eForms-ilmoituksia (kansalliset ilmoitukset), joiden `eFormsId` on `null`. Ne rajataan haussa pois suodattimella `eFormsId ne null`. Huom: `eFormsId ne ''` EI rajannut `null`-arvoja pois (se palautti myös null-ilmoitukset), joten käytä nimenomaan `ne null` -ehtoa.
@@ -93,7 +94,11 @@ Vastaus (JSON):
 - Vastauksen `detail`-avaimet (probe 19.12.2026): `id, procedureId, eForm, hilmaStatistics, dateCreated, dateModified`.
 - `eFormsId` on UUID ja sama kuin XML:n juuren `cbc:ID` (`noticeNumber`). Julkisen ilmoitussivun linkki muodostetaan haun `procedureId`:stä ja `noticeId`:stä: `https://www.hankintailmoitukset.fi/fi/public/procedure/<procedureId>/enotice/<noticeId>` (varmistettu 19.12.2026). Pelkkä `/fi/notice/<eFormsId>` ei ole sivuston reitti, vaan renderöi 404-sivun.
 - Ei-eForms-ilmoitukset (`eFormsId` null) palauttavat eForms-read-endpointista HTTP 404. Tässä API-tuotteessa `/api/avp/notices/{id}`-polku ei vastannut (useat polkumuunnelmat palauttivat 404), joten ne rajataan synkissä pois.
-- Myös batch-luku (enintään 50 ilmoitusta kerrallaan) ja procurement plan -luku ovat olemassa samassa API-tuotteessa; tämä projekti käyttää yksittäislukua.
+- **Muut AVP-read-endpointit (tarkistettu 20.12.2026):**
+  - **Batch eForms -luku:** `GET /avp-eforms/external-read/v1/notices` (enintään 50 ilmoitusta kerrallaan). Polku vastasi HTTP 200 (tyhjä lista ilman parametreja); tarkat query-parametrit ovat API-portaalin kirjautuneessa Swaggerissa.
+  - **Hankintasuunnitelmat (plans):** hakuidxistä löytyvät `mainType=ProcurementPlan`, `isPlan=true`, `id=PLAN-<planId>` ja `planId` (esim. 1119). Yksittäinen suunnitelma: `GET /avp-eforms/external-read/v1/plan/{planId}` (testattu planId 1119 → HTTP 200). Batch: `GET /avp-eforms/external-read/v1/plans` (enintään 50 kerrallaan; parametrit Swaggerissa).
+  - **Hakuidx / index definition:** dokumentaation mukaan index definition -kysely on olemassa (operation `eform-definition`); polku kannattaa tarkistaa Swaggerista. Hakuidx sisältää myös suunnitelmat ja ei-eForms-ilmoitukset (`id=OLD-<noticeId>`, `isEForms=false`).
+  - **Ei-eForms-ilmoituksen luku:** dokumentaation operation `get-api-avp-notices-noticeid` viittaa polkuun `/api/avp/notices/{noticeId}`, mutta tämä polku palautti HTTP 404 sekä eForms- että ei-eForms-ID:llä 20.12.2026. Ei-eForms-ilmoituksia (esim. `noticeId` 127155) löytyy kyllä hakuidxistä, mutta täyden sisällön luku kannattaa varmistaa Hanselilta / API-portaalista ennen käyttöä. API-tuotteessa on lisäksi **ETS-Write** ilmoitusten lähettämiseen; se vaatii erillisen hyväksynnän eikä liity tietojen lukemiseen.
 - 404 = ilmoitusta ei löydy, 422/tyhjä `eForm` = ilmoituksella ei ole XML-sisältöä; molemmat merkitään `skipped`-tilaan.
 
 ## 4. eForms XML:n rakenne (SDK 1.13.0)
@@ -157,3 +162,15 @@ Parserin lähdekoodi: `packages/core/src/eforms/parser.ts`. Testifixture: `packa
 - Hakuidx ja read-endpoint voivat palauttaa rakenteita, joita parseri ei tunne: parseri kerää `warnings`-listan ja tallentaa raaka-XML:n S3:een uudelleenparsintaa varten. Aja `npm run probe` oikealla avaimella ja tallenna löydökset tähän tiedostoon, jos API muuttuu.
 - Ei-eForms-ilmoitukset (eFormsId null) eivät ole mukana: niiden read-endpointia (`/api/avp/notices/{id}`) ei löytynyt tästä API-tuotteesta ja eForms-read palauttaa niille 404.
 
+## 7. Käyttöehdot ja tallentaminen (tarkistettu 20.12.2026)
+
+Lähde: [Hankintailmoitukset.fi -palvelun lukurajapinnan käyttöehdot (PDF)](https://hnshilmaprodsa.blob.core.windows.net/files/hilma-lukurajapinta-kayttoehdot.pdf).
+
+- Lukurajapinta on tarkoitettu tiedon keräämiseen konekielisessä muodossa ja hyödyntämiseen käyttäjän omassa toiminnassa.
+- **Kaupallinen käyttö on sallittua vain** lisäarvopalvelujen tuottamiseen julkisista hankinnoista kiinnostuneille yrityksille. Tämä rajaa käyttötarkoitusta: laajempi kaupallinen yritysdata-/RAG-tuote ei välttämättä mahdu ehtoihin sellaisenaan.
+- **Tämä projekti on ei-kaupallinen harrasteprojekti**, joten kaupallisen käytön rajaus ei estä käyttöä: tietoja saa hyödyntää omassa toiminnassa. Muut ehdot pätevät silti: API-avainta ei luovuteta, aineiston asiasisältöä ei muokata (esitystapaa saa muuttaa), henkilötietoja ei käytetä suoramarkkinointiin ja aineisto poistetaan / käyttö lopetetaan pyynnöstä. RAG-yhteenvedot kannattaa merkitä AI-generoiduiksi ja liittää alkuperäisiin ilmoituksiin, jotta alkuperäinen asiasisältö säilyy muuttumattomana.
+- Käyttäjä ei saa muokata saadun tiedon **asiasisältöä**; esitystavan muuttaminen on sallittua, ellei erikseen kielletä.
+- Palvelussa olevia **henkilötietoja** ei saa käyttää muihin tarkoituksiin, kuten suoramarkkinointiin.
+- Palveluntuottaja voi vaatia aineiston käytön lopettamista tai poistamista; aineisto on poistettava/ käyttö lopetettava välittömästi vaatimuksesta.
+- API-avain on henkilökohtainen: sitä ei saa luovuttaa kolmannelle osapuolelle. Pyyntöjä ei ole dokumentoitu tarkalla kiintiöllä, mutta liiallinen kuormitus voi johtaa käytön rajoittamiseen. Käytä konservatiivista pollausta ja backoffia.
+- API on ilmainen; CORS-headereita ei ole, joten selainkutsut on tehtävä oman backendin kautta.

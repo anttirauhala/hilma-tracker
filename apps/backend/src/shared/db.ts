@@ -18,6 +18,7 @@ export const tables = {
   notices: () => requireEnv('NOTICES_TABLE'),
   awards: () => requireEnv('AWARDS_TABLE'),
   companies: () => requireEnv('COMPANIES_TABLE'),
+  openNotices: () => requireEnv('OPEN_NOTICES_TABLE'),
   syncState: () => requireEnv('SYNC_STATE_TABLE'),
 };
 

@@ -32,8 +32,10 @@ flowchart LR
 
     subgraph BackendStack["HilmaBackendStack"]
         SyncSched["EventBridge Scheduler<br/>Sync 0/6 h UTC"]
+        OpenSyncSched["EventBridge Scheduler<br/>OpenSync 0/6 h UTC (min 15)"]
         SummarySched["EventBridge Scheduler<br/>Summary 05:00 UTC"]
         Sync["Lambda: hilma-tracker-sync<br/>512 MB, 10 min, concurrency 1"]
+        OpenSync["Lambda: hilma-tracker-open-sync<br/>512 MB, 10 min, concurrency 1"]
         Queue["SQS IngestQueue<br/>visibility 6 min"]
         DLQ["SQS IngestDlq<br/>maxReceiveCount 3"]
         Worker["Lambda: hilma-tracker-worker<br/>512 MB, 5 min, concurrency 2"]
@@ -43,6 +45,7 @@ flowchart LR
         RawBucket["S3 RawNoticeBucket<br/>yksityinen, SSE-S3, 400 vrk"]
         Notices[("DynamoDB Notices")]
         Awards[("DynamoDB Awards<br/>CompanyAwards + AwardsFeed")]
+        OpenNotices[("DynamoDB OpenNotices<br/>OpenNoticesFeed, TTL")]
         Companies[("DynamoDB Companies<br/>CompaniesRecent + CompaniesSummaryDue")]
         SyncState[("DynamoDB SyncState")]
         Ssm["SSM SecureString<br/>Hilma API -avain"]
@@ -57,15 +60,20 @@ flowchart LR
     HttpApi --> ApiLambda
     ApiLambda --> Companies
     ApiLambda --> Awards
+    ApiLambda --> OpenNotices
     ApiLambda --> SyncState
 
     SyncSched --> Sync
+    OpenSyncSched --> OpenSync
     SummarySched --> Summary
     Sync --> HilmaSearch
     Sync --> Notices
     Sync --> SyncState
     Sync --> Queue
     Sync -.-> Ssm
+    OpenSync --> HilmaSearch
+    OpenSync --> OpenNotices
+    OpenSync -.-> Ssm
     Queue --> Worker
     Queue -.-> DLQ
     Worker --> HilmaEForms
@@ -122,6 +130,14 @@ sequenceDiagram
     Note over Queue,Worker: Epäonnistunut viesti päätyy DLQ:hun 3 vastaanottokerran jälkeen
 ```
 
+### Avoimien kilpailutusten virta
+
+1. `OpenSync` käynnistyy 6 tunnin välein (tai `npm run backfill:open`-komennolla 12 kk julkaisuikkunalla).
+2. Se hakee Hilma-hakuidxistä vain `ContractNotices`-ilmoitukset, joilla on `eFormsId`, ei ole suunnitelma (`isPlan=false`) eikä peruttu (`isCancelled=false`), julkaisupäivä (`datePublished`) on 12 kk ikkunassa ja jättöaika (`expirationDate`) on tulevaisuudessa.
+3. IT-suodatus käyttää samaa CPV-prefix-listaa kuin tuloksissa; tarvittaessa asiakaspään suodatus, jos natiivi CPV-suodatin hylätään.
+4. Korjaavat ilmoitukset dedupeataan `procedureId`:n mukaan uusimpaan versioon. Vain avoimet tallennetaan `OpenNotices`-tauluun; prune poistaa suljetut/perutut ja TTL siivoaa vanhentuneet.
+5. Julkinen API lukee `OpenNoticesFeed`-GSI:n kautta tallennetut ilmoitukset ja suodattaa vielä `deadline > now` -ehdolla sekä UI:n hakuehdoilla (`q`, `category`, `cpv`).
+
 ## API-pyyntöjen reitti
 
 ```mermaid
@@ -144,7 +160,7 @@ sequenceDiagram
     else Edge-cache ohitus
         CF->>ApiGw: GET /api/* (query stringit eteenpäin)
         ApiGw->>Api: Lambda-integraatio (vain GET-reitit)
-        Api->>DB: Query Awards / Companies / SyncState
+        Api->>DB: Query Awards / OpenNotices / Companies / SyncState
         DB-->>Api: Itemit ja aggregaatit
         Api-->>CF: JSON + Cache-Control 60–300 s
         CF-->>Client: JSON
@@ -211,6 +227,7 @@ erDiagram
 |---|---|---|---|
 | `NoticesTable` | `noticeId` (S) | – | Ilmoitusten dedupe (`contentHash`), käsittelytila, metadata, raaka-XML:n S3-avain |
 | `AwardsTable` | `noticeId` (S) + `awardKey` (S) | `CompanyAwards`: `companyId` + `publishedDate`; `AwardsFeed`: `feedKey` + `feedSort` | Voittorivit yrityksittäin ja aikajärjestyksessä; dashboard ja listat |
+| `OpenNoticesTable` | `noticeId` (S) | `OpenNoticesFeed`: `feedKey` + `feedSort`; TTL `expiresAt` | Tällä hetkellä avoimet IT-kilpailutukset (ContractNotices); `feedKey="open"`, `feedSort="<deadline>#<noticeId>"` |
 | `CompaniesTable` | `companyId` (S) | `CompaniesRecent`: `recentKey` + `recentSort`; `CompaniesSummaryDue`: `summaryDueKey` + `companyId` | Yritysaggregaatit, AI-yhteenvedot, `summaryDue`-jono |
 | `SyncStateTable` | `key` (S) | – | Sync-watermark ja viimeisimmän ajon tila (`key = "sync"`) |
 
@@ -225,17 +242,19 @@ Kaikki resurssit syntetisoidaan `packages/infra`-hakemistosta. Stackien ympäris
 | Funktio | Lähde | Muisti / timeout | Reserved concurrency | Keskeiset ympäristömuuttujat |
 |---|---|---|---|---|
 | `hilma-tracker-sync` | `apps/backend/src/sync.ts` | 512 MB / 10 min | 1 | `INGEST_QUEUE_URL`, `SYNC_OVERLAP_HOURS=48`, `SYNC_DEFAULT_LOOKBACK_DAYS=7`, `SYNC_MAX_PAGES=200`, `HILMA_CPV_FILTER=native` |
+| `hilma-tracker-open-sync` | `apps/backend/src/open-sync.ts` | 512 MB / 10 min | 1 | `OPEN_SYNC_LOOKBACK_DAYS=365`, `OPEN_SYNC_MAX_PAGES=200`, `HILMA_CPV_FILTER=native` |
 | `hilma-tracker-worker` | `apps/backend/src/worker.ts` | 512 MB / 5 min | 2 (konfiguroitava) | `RAW_BUCKET` |
 | `hilma-tracker-summary` | `apps/backend/src/summary.ts` | 512 MB / 10 min | 1 | `SUMMARY_BATCH_SIZE=40`, `SUMMARY_CONCURRENCY=4` |
 | `hilma-tracker-api` | `apps/backend/src/api.ts` | 256 MB / 30 s | 10 (konfiguroitava) | Yhteiset taulunnimet ja `BEDROCK_MODEL_ID` |
 
-Kaikilla funktioilla on yhteiset ympäristömuuttujat: `NOTICES_TABLE`, `AWARDS_TABLE`, `COMPANIES_TABLE`, `SYNC_STATE_TABLE`, `HILMA_API_KEY_PARAM_NAME` ja `BEDROCK_MODEL_ID`. Runtime on `nodejs24.x`, ja jokaisella funktiolla on oma CloudWatch Log Group -ryhmä (14 vrk säilytys).
+Kaikilla funktioilla on yhteiset ympäristömuuttujat: `NOTICES_TABLE`, `AWARDS_TABLE`, `COMPANIES_TABLE`, `OPEN_NOTICES_TABLE`, `SYNC_STATE_TABLE`, `HILMA_API_KEY_PARAM_NAME` ja `BEDROCK_MODEL_ID`. Runtime on `nodejs24.x`, ja jokaisella funktiolla on oma CloudWatch Log Group -ryhmä (14 vrk säilytys).
 
 IAM-oikeudet myönnetään vähimmän oikeuden periaatteella:
 - **Sync:** luku/kirjoitus `Notices` ja `SyncState`, `SQS SendMessage` ingest-jonoon, SSM-avaimen luku.
+- **OpenSync:** luku/kirjoitus `OpenNotices` (myös prune-poistot), SSM-avaimen luku.
 - **Worker:** luku/kirjoitus `Notices`, `Awards` ja `Companies`, `S3 PutObject` raakabucketiin, SSM-avaimen luku; käynnistyy SQS-event source -mappauksesta (batch 1, `reportBatchItemFailures`).
 - **Summary:** luku/kirjoitus `Companies`, luku `Awards`, `bedrock:InvokeModel` mallille/inference-profiilille.
-- **API:** luku `Companies`, `Awards`, `SyncState`; ei kirjoitusoikeuksia eikä pääsyä `Notices`-tauluun.
+- **API:** luku `Companies`, `Awards`, `OpenNotices`, `SyncState`; ei kirjoitusoikeuksia eikä pääsyä `Notices`-tauluun.
 
 ### Muut resurssit
 
@@ -243,10 +262,10 @@ IAM-oikeudet myönnetään vähimmän oikeuden periaatteella:
 |---|---|
 | **S3 RawNoticeBucket** | Julkinen pääsy estetty, SSE-S3, TLS pakotettu, elinkaari 400 vrk, keskeneräiset multipart-uploadit poistetaan 7 vrk; `DESTROY` + auto-delete |
 | **SQS IngestQueue** | Visibility timeout 6 min, säilytys 7 vrk, SQS-managed encryption; DLQ 14 vrk, `maxReceiveCount=3` |
-| **API Gateway HTTP API** | Nimi `hilma-tracker-api`; GET-reitit `/api/companies`, `/api/companies/{companyId}`, `/api/awards`, `/api/dashboard`, `/api/meta`; CORS `*` (GET/OPTIONS, header `content-type`); stage throttle 10 req/s, burst 50 |
-| **EventBridge Scheduler** | `SyncSchedule`: cron `minute 0`, `hour 0/6` UTC (retryAttempts 1); `SummarySchedule`: päivittäin klo 05:00 UTC |
+| **API Gateway HTTP API** | Nimi `hilma-tracker-api`; GET-reitit `/api/companies`, `/api/companies/{companyId}`, `/api/awards`, `/api/open-notices`, `/api/dashboard`, `/api/meta`; CORS `*` (GET/OPTIONS, header `content-type`); stage throttle 10 req/s, burst 50 |
+| **EventBridge Scheduler** | `SyncSchedule`: cron `minute 0`, `hour 0/6` UTC; `OpenSyncSchedule`: cron `minute 15`, `hour 0/6` UTC; `SummarySchedule`: päivittäin klo 05:00 UTC (retryAttempts 1) |
 | **SSM Parameter Store** | `SecureString` `/hilma-tracker/hilma-api-key` (nimi konfiguroitava); Lambdat lukevat sen `WithDecryption` |
-| **CloudWatch Alarmit** | DLQ ei tyhjä (>=1 / 5 min), sync-virheet (>=1 / 15 min), API-Lambda throttlet (>=5 / 5 min) → SNS |
+| **CloudWatch Alarmit** | DLQ ei tyhjä (>=1 / 5 min), sync-virheet (>=1 / 15 min), open-sync-virheet (>=1 / 15 min), API-Lambda throttlet (>=5 / 5 min) → SNS |
 | **SNS AlarmTopic** | Valinnainen sähköpostitilaus `ALARM_EMAIL`-asetuksella |
 | **S3 WebBucket** | Yksityinen, SSE-S3, TLS pakotettu, `DESTROY`; CloudFrontin origin access control (OAC) |
 | **CloudFront** | Default root `index.html`; S3-origin OAC:lla; `/api/*` → API Gatewayn `apiDomain` (HTTPS-only, GET/HEAD/OPTIONS); API-cache 30/60/300 s, query stringit cache-avaimessa; SPA-fallback 403/404 → `/index.html` (200, TTL 5 min) |
@@ -294,7 +313,7 @@ flowchart TB
 - `HilmaBackendStack` exporttaa sisäisesti `apiDomain`-arvon (`<apiId>.execute-api.<region>.amazonaws.com`), jonka `HilmaWebStack` saa CloudFrontin `/api/*`-originiksi. Cross-stack-arvo välitetään CDK:n tokenina – stackien deploy-järjestys on backend ensin.
 - `npm run deploy:web` buildaa webin ja deployaa `HilmaWebStack`in, mutta CDK päivittää tarvittaessa myös riippuvan backend-stackin (esim. `WORKER_RESERVED_CONCURRENCY` kannattaa antaa, ettei workerin concurrency palautuisi oletukseen 2).
 - Web-bucketin julkaisu hoituu `BucketDeployment`-custom-resourcen kautta ja CloudFrontin cache invalidoituu `/*`-polulla.
-- Backend-stackin outputit: `ApiUrl`, `SyncFunctionName`, `SummaryFunctionName`, `WorkerFunctionName`, `RawBucketName`, `IngestQueueUrl`, `AlarmTopicArn`. Web-stackin outputit: `WebUrl`, `DistributionId`.
+- Backend-stackin outputit: `ApiUrl`, `SyncFunctionName`, `OpenSyncFunctionName`, `SummaryFunctionName`, `WorkerFunctionName`, `RawBucketName`, `IngestQueueUrl`, `AlarmTopicArn`. Web-stackin outputit: `WebUrl`, `DistributionId`.
 
 ## Turvallisuus ja rajoitteet
 

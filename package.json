@@ -14,6 +14,7 @@
   "scripts": {
     "probe": "tsx scripts/probe.ts",
     "backfill": "tsx scripts/backfill.ts",
+    "backfill:open": "tsx scripts/backfill-open.ts",
     "test": "npm run test -w @hilma/core",
     "typecheck": "npm run typecheck --workspaces --if-present && npm run typecheck:scripts",
     "typecheck:scripts": "tsc --noEmit -p tsconfig.scripts.json",
@@ -26,6 +27,7 @@
     "deploy:web": "npm run build:web && npm run deploy:web -w @hilma/infra",
     "destroy": "npm run destroy -w @hilma/infra",
     "dev:api": "tsx scripts/dev-api.ts",
+    "kb:collect": "tsx scripts/kb-collect.ts",
     "recompute-companies": "tsx scripts/recompute-companies.ts",
     "apply-primary-cpv-filter": "tsx scripts/apply-primary-cpv-filter.ts",
     "backfill-notice-titles": "tsx scripts/backfill-notice-titles.ts"

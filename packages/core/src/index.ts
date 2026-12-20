@@ -4,6 +4,7 @@ export * from './dashboard';
 export * from './hash';
 export * from './config/watchlist';
 export * from './hilma/client';
+export * from './open-notices';
 export * from './eforms/xml';
 export * from './eforms/parser';
 export * from './summary/facts';

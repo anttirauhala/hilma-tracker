@@ -4,6 +4,7 @@ import {
   WATCHLIST,
   buildDashboard,
   dashboardWindowStart,
+  filterOpenNotices,
   itCategoryById,
   type AwardRecord,
   type AwardsResponse,
@@ -12,6 +13,9 @@ import {
   type CompanySummary,
   type DashboardResponse,
   type MetaResponse,
+  type OpenNoticeRecord,
+  type OpenNoticeSort,
+  type OpenNoticesResponse,
 } from '@hilma/core';
 import { getCompany, listCompanies } from './shared/companies-repo';
 import { decodeCursor, encodeCursor } from './shared/db';
@@ -23,6 +27,7 @@ import {
   queryCompanyAwards,
   queryFeedAwards,
 } from './shared/notices-repo';
+import { fetchOpenNotices } from './shared/open-notices-repo';
 
 type Query = Record<string, string | undefined>;
 
@@ -39,6 +44,7 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
 
     if (path === '/api/companies') return await handleCompanies(query);
     if (path === '/api/awards') return await handleAwards(query);
+    if (path === '/api/open-notices') return await handleOpenNotices(query);
     if (path === '/api/dashboard') return await handleDashboard();
     if (path === '/api/meta') return await handleMeta();
 
@@ -145,6 +151,40 @@ async function handleAwards(query: Query): Promise<APIGatewayProxyResultV2> {
     items: page,
     nextCursor: nextOffset < items.length ? encodeCursor({ o: nextOffset }) : null,
     count: page.length,
+  };
+  return jsonResponse(200, response, CACHE_HEADERS);
+}
+
+function stripOpenNoticeInternalFields(notice: OpenNoticeRecord): OpenNoticeRecord {
+  const { feedKey: _feedKey, feedSort: _feedSort, expiresAt: _expiresAt, ...publicNotice } = notice;
+  return publicNotice;
+}
+
+async function handleOpenNotices(query: Query): Promise<APIGatewayProxyResultV2> {
+  const limit = clampInt(query.limit, 30, 1, 100);
+  const sortRaw = query.sort;
+  const sort: OpenNoticeSort =
+    sortRaw === 'published' || sortRaw === 'value' ? sortRaw : 'deadline';
+  const category = itCategoryById(query.category);
+  const cpv = query.cpv?.replace(/\D/g, '') || undefined;
+  const text = query.q?.trim() || undefined;
+
+  const stored = await fetchOpenNotices({ maxItems: 10_000 });
+  const filtered = filterOpenNotices(stored, {
+    categoryId: category?.id,
+    cpvPrefix: cpv,
+    text,
+    sort,
+  });
+
+  const offset = Math.max(0, decodeCursor<{ o?: number }>(query.cursor)?.o ?? 0);
+  const page = filtered.slice(offset, offset + limit);
+  const nextOffset = offset + page.length;
+  const response: OpenNoticesResponse = {
+    items: page.map(stripOpenNoticeInternalFields),
+    nextCursor: nextOffset < filtered.length ? encodeCursor({ o: nextOffset }) : null,
+    count: page.length,
+    total: filtered.length,
   };
   return jsonResponse(200, response, CACHE_HEADERS);
 }

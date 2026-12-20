@@ -78,6 +78,20 @@ export class HilmaBackendStack extends Stack {
       projectionType: dynamodb.ProjectionType.ALL,
     });
 
+    // Currently open IT procurement notices (ContractNotices with future deadline).
+    const openNoticesTable = new dynamodb.Table(this, 'OpenNoticesTable', {
+      partitionKey: { name: 'noticeId', type: dynamodb.AttributeType.STRING },
+      billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
+      removalPolicy: RemovalPolicy.DESTROY,
+      timeToLiveAttribute: 'expiresAt',
+    });
+    openNoticesTable.addGlobalSecondaryIndex({
+      indexName: 'OpenNoticesFeed',
+      partitionKey: { name: 'feedKey', type: dynamodb.AttributeType.STRING },
+      sortKey: { name: 'feedSort', type: dynamodb.AttributeType.STRING },
+      projectionType: dynamodb.ProjectionType.ALL,
+    });
+
     const companiesTable = new dynamodb.Table(this, 'CompaniesTable', {
       partitionKey: { name: 'companyId', type: dynamodb.AttributeType.STRING },
       billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
@@ -144,6 +158,7 @@ export class HilmaBackendStack extends Stack {
       NOTICES_TABLE: noticesTable.tableName,
       AWARDS_TABLE: awardsTable.tableName,
       COMPANIES_TABLE: companiesTable.tableName,
+      OPEN_NOTICES_TABLE: openNoticesTable.tableName,
       SYNC_STATE_TABLE: syncStateTable.tableName,
       HILMA_API_KEY_PARAM_NAME: props.hilmaApiKeyParamName,
       BEDROCK_MODEL_ID: props.bedrockModelId,
@@ -181,6 +196,29 @@ export class HilmaBackendStack extends Stack {
     syncStateTable.grantReadWriteData(syncFunction);
     ingestQueue.grantSendMessages(syncFunction);
     hilmaKeyParam.grantRead(syncFunction);
+
+    // ------------------------------------------------------------------
+    // Open-notice sync: Hilma ContractNotices (currently open IT tenders) -> DynamoDB
+    // ------------------------------------------------------------------
+    const openSyncFunction = new NodejsFunction(this, 'OpenSyncFunction', {
+      functionName: 'hilma-tracker-open-sync',
+      entry: path.join(BACKEND_SRC, 'open-sync.ts'),
+      handler: 'handler',
+      runtime: lambda.Runtime.NODEJS_24_X,
+      timeout: Duration.minutes(10),
+      memorySize: 512,
+      reservedConcurrentExecutions: 1,
+      logGroup: createLogGroup('OpenSync'),
+      environment: {
+        ...commonEnv,
+        OPEN_SYNC_LOOKBACK_DAYS: '365',
+        OPEN_SYNC_MAX_PAGES: '200',
+        HILMA_CPV_FILTER: props.cpvFilterMode ?? 'native',
+      },
+      bundling: { minify: false },
+    });
+    openNoticesTable.grantReadWriteData(openSyncFunction);
+    hilmaKeyParam.grantRead(openSyncFunction);
 
     // ------------------------------------------------------------------
     // Worker: fetch eForms XML -> parse winners -> DynamoDB
@@ -255,6 +293,7 @@ export class HilmaBackendStack extends Stack {
     });
     companiesTable.grantReadData(apiFunction);
     awardsTable.grantReadData(apiFunction);
+    openNoticesTable.grantReadData(apiFunction);
     syncStateTable.grantReadData(apiFunction);
 
     const httpApi = new apigwv2.HttpApi(this, 'HttpApi', {
@@ -266,7 +305,7 @@ export class HilmaBackendStack extends Stack {
       },
     });
     const apiIntegration = new HttpLambdaIntegration('ApiIntegration', apiFunction);
-    for (const routePath of ['/api/companies', '/api/companies/{companyId}', '/api/awards', '/api/dashboard', '/api/meta']) {
+    for (const routePath of ['/api/companies', '/api/companies/{companyId}', '/api/awards', '/api/open-notices', '/api/dashboard', '/api/meta']) {
       httpApi.addRoutes({
         path: routePath,
         methods: [apigwv2.HttpMethod.GET],
@@ -293,6 +332,12 @@ export class HilmaBackendStack extends Stack {
       schedule: scheduler.ScheduleExpression.cron({ minute: '0', hour: '0/6' }),
       target: new schedulerTargets.LambdaInvoke(syncFunction, { retryAttempts: 1 }),
       description: 'Hilma search sync (IT award notices) every 6 hours',
+    });
+
+    new scheduler.Schedule(this, 'OpenSyncSchedule', {
+      schedule: scheduler.ScheduleExpression.cron({ minute: '15', hour: '0/6' }),
+      target: new schedulerTargets.LambdaInvoke(openSyncFunction, { retryAttempts: 1 }),
+      description: 'Hilma open IT tender sync every 6 hours (12 kk publication window)',
     });
 
     new scheduler.Schedule(this, 'SummarySchedule', {
@@ -334,6 +379,17 @@ export class HilmaBackendStack extends Stack {
     });
     syncErrorsAlarm.addAlarmAction(new cwActions.SnsAction(alarmTopic));
 
+    const openSyncErrorsAlarm = new cloudwatch.Alarm(this, 'OpenSyncErrorsAlarm', {
+      alarmName: 'hilma-tracker-open-sync-errors',
+      alarmDescription: 'Open tender sync Lambda failed',
+      metric: openSyncFunction.metricErrors({ period: Duration.minutes(15), statistic: 'Sum' }),
+      threshold: 1,
+      evaluationPeriods: 1,
+      comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+      treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+    });
+    openSyncErrorsAlarm.addAlarmAction(new cwActions.SnsAction(alarmTopic));
+
     const apiThrottlesAlarm = new cloudwatch.Alarm(this, 'ApiThrottlesAlarm', {
       alarmName: 'hilma-tracker-api-throttles',
       alarmDescription: 'API Lambda throttled (traffic spike or abuse)',
@@ -350,6 +406,7 @@ export class HilmaBackendStack extends Stack {
     // ------------------------------------------------------------------
     new CfnOutput(this, 'ApiUrl', { value: httpApi.apiEndpoint, description: 'HTTP API base URL' });
     new CfnOutput(this, 'SyncFunctionName', { value: syncFunction.functionName });
+    new CfnOutput(this, 'OpenSyncFunctionName', { value: openSyncFunction.functionName });
     new CfnOutput(this, 'SummaryFunctionName', { value: summaryFunction.functionName });
     new CfnOutput(this, 'WorkerFunctionName', { value: workerFunction.functionName });
     new CfnOutput(this, 'RawBucketName', { value: rawBucket.bucketName });

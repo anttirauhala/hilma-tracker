@@ -13,14 +13,18 @@ import {
   buildCompanyFacts,
   buildDashboard,
   buildItCpvSearchFilter,
+  buildOpenNoticeFilter,
   buildSummaryInputHash,
   buildSummaryUserPrompt,
+  dedupeOpenNotices,
   effectiveAwardDate,
   fallbackSummaryFi,
+  filterOpenNotices,
   isPrimaryItCpv,
   itCategoryById,
   matchesCpvPrefixes,
   normalizeName,
+  openNoticeRecordFromSearchNotice,
   parseCpvField,
   parseEFormsNotice,
   primaryItCategory,
@@ -32,6 +36,9 @@ import {
   type CompanyRecord,
   type CompanySummary,
   type MetaResponse,
+  type OpenNoticeRecord,
+  type OpenNoticeSort,
+  type OpenNoticesResponse,
   type SearchNotice,
   type SyncStateRecord,
 } from '@hilma/core';
@@ -288,6 +295,57 @@ async function loadData(client: HilmaClient, options: CliOptions, cache: CacheFi
   return { awards: allAwards, companies, noticeIds, fromIso, toIso, scanned };
 }
 
+async function loadOpenNotices(client: HilmaClient): Promise<OpenNoticeRecord[]> {
+  const now = new Date();
+  const from = new Date(now.getTime() - 365 * 86_400_000);
+  const buildQuery = (useNativeCpv: boolean) => ({
+    filter: buildOpenNoticeFilter({
+      fromIso: from.toISOString(),
+      toIso: now.toISOString(),
+      nowIso: now.toISOString(),
+      useNativeCpv,
+    }),
+    orderby: 'datePublished asc',
+    select: HILMA_SEARCH_SELECT,
+  });
+  const fetchItems = async (useNativeCpv: boolean): Promise<SearchNotice[]> => {
+    const items: SearchNotice[] = [];
+    await client.searchAll(buildQuery(useNativeCpv), {
+      pageSize: 100,
+      maxPages: 20,
+      onPage: (page) => {
+        items.push(...(page.value ?? []));
+      },
+    });
+    return items;
+  };
+
+  try {
+    let items: SearchNotice[];
+    try {
+      items = await fetchItems(true);
+    } catch (error) {
+      console.warn(
+        'Avoimien kilpailutusten natiivi CPV-suodatin epäonnistui, yritetään ilman:',
+        error instanceof Error ? error.message : String(error),
+      );
+      items = await fetchItems(false);
+    }
+    const records = items
+      .map((notice) => openNoticeRecordFromSearchNotice(notice, { now }))
+      .filter((record): record is OpenNoticeRecord => !!record);
+    const deduped = dedupeOpenNotices(records);
+    console.log(`Avoimia IT-kilpailutuksia: ${deduped.length}.`);
+    return deduped;
+  } catch (error) {
+    console.warn(
+      'Avoimien kilpailutusten haku epäonnistui:',
+      error instanceof Error ? error.message : String(error),
+    );
+    return [];
+  }
+}
+
 async function generateBedrockSummary(
   facts: ReturnType<typeof buildCompanyFacts>,
   modelId: string,
@@ -411,6 +469,7 @@ async function buildCompanies(awards: AwardRecord[], options: CliOptions): Promi
 interface ApiContext {
   awards: AwardRecord[];
   companies: Map<string, CompanyRecord>;
+  openNotices: OpenNoticeRecord[];
   lastSync: SyncStateRecord;
   modelId: string;
 }
@@ -553,6 +612,32 @@ function awardsHandler(ctx: ApiContext, params: URLSearchParams): { status: numb
   return { status: 200, body };
 }
 
+function openNoticesHandler(ctx: ApiContext, params: URLSearchParams): { status: number; body: unknown } {
+  const limit = parseLimit(params.get('limit'), 30);
+  const sortRaw = params.get('sort');
+  const sort: OpenNoticeSort =
+    sortRaw === 'published' || sortRaw === 'value' ? sortRaw : 'deadline';
+  const category = itCategoryById(params.get('category') ?? undefined);
+  const cpv = params.get('cpv')?.replace(/\D/g, '') || undefined;
+  const text = params.get('q')?.trim() || undefined;
+  const filtered = filterOpenNotices(ctx.openNotices, {
+    categoryId: category?.id,
+    cpvPrefix: cpv,
+    text,
+    sort,
+  });
+  const offset = decodeOffsetCursor(params.get('cursor'));
+  const page = filtered.slice(offset, offset + limit);
+  const nextOffset = offset + page.length;
+  const body: OpenNoticesResponse = {
+    items: page,
+    nextCursor: nextOffset < filtered.length ? encodeOffsetCursor(nextOffset) : null,
+    count: page.length,
+    total: filtered.length,
+  };
+  return { status: 200, body };
+}
+
 function companyHandler(ctx: ApiContext, companyId: string): { status: number; body: unknown } {
   const company = ctx.companies.get(companyId);
   if (!company) return { status: 404, body: { error: 'Yritystä ei löytynyt' } };
@@ -595,9 +680,11 @@ async function main(): Promise<void> {
   const client = new HilmaClient({ apiKey });
   const cache = loadCacheMeta();
   const data = await loadData(client, options, cache);
+  const openNotices = await loadOpenNotices(client);
   const ctx: ApiContext = {
     awards: data.awards,
     companies: data.companies,
+    openNotices,
     lastSync: {
       key: 'sync',
       lastSyncFrom: data.fromIso,
@@ -640,6 +727,11 @@ async function main(): Promise<void> {
         json(res, result.status, result.body);
         return;
       }
+      if (pathname === '/api/open-notices') {
+        const result = openNoticesHandler(ctx, url.searchParams);
+        json(res, result.status, result.body);
+        return;
+      }
       if (pathname === '/api/dashboard') {
         const result = dashboardHandler(ctx);
         json(res, result.status, result.body);
@@ -665,7 +757,7 @@ async function main(): Promise<void> {
 
   server.listen(options.port, () => {
     console.log(`\nPaikallinen Hilma-API käynnissä: http://localhost:${options.port}`);
-    console.log(`Yrityksiä: ${ctx.companies.size}, voittorivejä: ${ctx.awards.length}`);
+    console.log(`Yrityksiä: ${ctx.companies.size}, voittorivejä: ${ctx.awards.length}, avoimia kilpailutuksia: ${ctx.openNotices.length}`);
     console.log(
       `Aja frontti toisessa terminaalissa: VITE_API_PROXY_TARGET=http://localhost:${options.port} npm run dev:web`,
     );
