@@ -5,7 +5,7 @@ Harrasteprojekti, joka seuraa suomalaisten julkisten hankintojen **IT-alan voitt
 - **Datavirta:** Hilma search API → SQS → Lambda-parsinta (eForms XML) → DynamoDB + S3-raaka-arkisto → Bedrock-yhteenvedot → HTTP API → React-dashboard.
 - **Teknologiat:** TypeScript, AWS CDK, Lambda, DynamoDB, SQS, EventBridge Scheduler, Bedrock, S3, CloudFront, API Gateway HTTP API, React + Vite + Tailwind CSS + TanStack Query.
 - **Kustannustaso:** palvelinmalliton (ei VPC:tä, ei OpenSearchia, ei NAT:ia), tyypillisesti muutama euro kuukaudessa harrastuskäytössä.
-- **Käyttöliittymä:** React-dashboard, jonka oletusnäkymä on Dashboard: 12 kk sopimusarvot pylväsdiagrammina, toimialajakauma donutina, suurimmat ostajat ja yritykset sekä 30 päivän voittokortit. Lisäksi yrityslista, voittolista ja tietosivu.
+- **Käyttöliittymä:** React-dashboard, jonka oletusnäkymä on Dashboard: 12 kk sopimusarvot pylväsdiagrammina, toimialajakauma donutina, suurimmat ostajat ja yritykset sekä 30 päivän voittokortit. Lisäksi yrityslista, voittolista, avoimet kilpailutukset ja tietosivu.
 
 ## Arkkitehtuuri
 
@@ -177,7 +177,7 @@ VITE_API_PROXY_TARGET=http://localhost:8787 npm run dev:web
 - Ensimmäinen käynnistys hakee ilmoitusten XML:t Hilmasta (`--concurrency` rinnakkain); seuraavat käynnistykset käyttävät välimuistia. `--refresh` hakee XML:t uudelleen.
 - Yhteenvedot ovat oletuksena deterministisiä (`local-fallback`); `--bedrock` generoi ne Amazon Bedrockilla (vaatii AWS-tunnukset ja mallin käyttöoikeuden, käyttää `BEDROCK_MODEL_ID`-mallia).
 - Paikallinen API palvelee samat endpointit (`/api/companies`, `/api/companies/{id}`, `/api/awards`, `/api/open-notices`, `/api/dashboard`, `/api/meta`) ja vastausmuodot kuin AWS-toteutus, joten fronttia voi kehittää ilman deployta. Avoimet kilpailutukset haetaan paikallisessa APIssa suoraan Hilmasta 12 kk julkaisuikkunalla.
-- React-sovelluksen reitit: `/` = Dashboard (oletusnäkymä), `/yritykset` = yrityslista, `/voitot` = voittolista, `/yritys/{id}` = yrityssivu, `/tietoa` = tietosivu.
+- React-sovelluksen reitit: `/` = Dashboard (oletusnäkymä), `/yritykset` = yrityslista, `/voitot` = voittolista, `/avoimet` = avoimet kilpailutukset, `/yritys/{id}` = yrityssivu, `/tietoa` = tietosivu.
 
 **Deployed API:a vasten:**
 

@@ -4,6 +4,7 @@ import type {
   CompanyDetailResponse,
   DashboardResponse,
   MetaResponse,
+  OpenNoticesResponse,
 } from '@hilma/core/types';
 
 export class ApiError extends Error {
@@ -75,6 +76,28 @@ export function fetchAwards(
   if (params.cursor) search.set('cursor', params.cursor);
   const query = search.toString();
   return getJson(`/api/awards${query ? `?${query}` : ''}`, signal);
+}
+
+export function fetchOpenNotices(
+  params: {
+    q?: string;
+    category?: string;
+    cpv?: string;
+    sort?: string;
+    limit?: number;
+    cursor?: string | null;
+  },
+  signal?: AbortSignal,
+): Promise<OpenNoticesResponse> {
+  const search = new URLSearchParams();
+  if (params.q) search.set('q', params.q);
+  if (params.category) search.set('category', params.category);
+  if (params.cpv) search.set('cpv', params.cpv);
+  if (params.sort) search.set('sort', params.sort);
+  if (params.limit) search.set('limit', String(params.limit));
+  if (params.cursor) search.set('cursor', params.cursor);
+  const query = search.toString();
+  return getJson(`/api/open-notices${query ? `?${query}` : ''}`, signal);
 }
 
 export function fetchDashboard(): Promise<DashboardResponse> {

@@ -18,8 +18,8 @@ export function AppHeader() {
             Julkisen IT:n voittajat ja rahavirrat
           </h1>
           <p className="mt-2 max-w-2xl text-sm text-blue-50/95">
-            Viimeisen 12 kuukauden sopimusarvot, toimialajakauma ja tuoreimmat voitot
-            Hilma-jälki-ilmoituksista. Luvut perustuvat ilmoitettuihin arvoihin.
+            Viimeisen 12 kuukauden sopimusarvot, toimialajakauma, tuoreimmat voitot ja avoimet
+            kilpailutukset Hilma-ilmoituksista. Luvut perustuvat ilmoitettuihin arvoihin.
           </p>
         </div>
       </div>
