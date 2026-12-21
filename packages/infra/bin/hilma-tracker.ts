@@ -100,6 +100,20 @@ if (webDomainNames.length > 0 && !webCertificateArn) {
   );
 }
 
+// Optional hostnames that bypass the Basic Auth gate (e.g. a public second domain).
+const webAuthPublicHostsRaw =
+  app.node.tryGetContext('webAuthPublicHosts') ?? process.env.WEB_AUTH_PUBLIC_HOSTS ?? '';
+const webAuthPublicHosts = String(webAuthPublicHostsRaw)
+  .split(',')
+  .map((host) => host.trim().toLowerCase())
+  .filter(Boolean);
+
+if (!webAuthPassword && webAuthPublicHosts.length > 0) {
+  console.warn(
+    'WEB_AUTH_PUBLIC_HOSTS on asetettu, mutta WEB_AUTH_PASSWORD puuttuu – koko portti on pois päältä.',
+  );
+}
+
 const backend = new HilmaBackendStack(app, 'HilmaBackendStack', {
   env,
   description: 'Hilma Tracker backend (DynamoDB, S3, SQS, Lambda, Bedrock, HTTP API)',
@@ -118,6 +132,7 @@ new HilmaWebStack(app, 'HilmaWebStack', {
   description: 'Hilma Tracker web (S3 + CloudFront with /api/* proxy)',
   apiDomain: backend.apiDomain,
   webAuth: webAuthPassword ? { username: webAuthUser, password: webAuthPassword } : undefined,
+  webAuthPublicHosts: webAuthPublicHosts,
   domainNames: webDomainNames,
   certificateArn: webCertificateArn,
 });

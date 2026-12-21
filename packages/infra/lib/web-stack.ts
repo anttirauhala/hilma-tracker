@@ -17,6 +17,11 @@ export interface HilmaWebStackProps extends StackProps {
    * the /api/* proxy. When omitted, no gate is added.
    */
   webAuth?: { username: string; password: string };
+  /**
+   * Optional hostnames (exact or wildcard like *.example.com) that bypass the Basic Auth
+   * gate, e.g. a public second domain. All other hosts stay protected.
+   */
+  webAuthPublicHosts?: string[];
   /** Optional custom domain names (CloudFront aliases), e.g. example.com. */
   domainNames?: string[];
   /** ACM certificate ARN in us-east-1 covering domainNames. Required when domainNames is set. */
@@ -60,12 +65,26 @@ export class HilmaWebStack extends Stack {
     // Lightweight access gate: HTTP Basic Auth verified at the edge by a CloudFront
     // Function. The same function is attached to the SPA and /api/* behaviors, so a
     // single shared password gates both. Only a SHA-256 hash of the expected
-    // Authorization header value is embedded in the function code.
+    // Authorization header value is embedded in the function code. Hosts listed in
+    // webAuthPublicHosts bypass the gate (checked against the Host header).
+    const publicHosts = (props.webAuthPublicHosts ?? [])
+      .map((host) => host.trim().toLowerCase())
+      .filter(Boolean);
+    for (const host of publicHosts) {
+      if (!/^(\*\.)?[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(host)) {
+        throw new Error(
+          `HilmaWebStack: virheellinen julkinen hosti WEB_AUTH_PUBLIC_HOSTS-listassa: ${host}`,
+        );
+      }
+    }
+
     const webAuthFunction = props.webAuth
       ? new cloudfront.Function(this, 'WebAuthFunction', {
           comment: 'HTTP Basic Auth gate for Hilma Tracker (web + /api/*)',
           runtime: cloudfront.FunctionRuntime.JS_2_0,
-          code: cloudfront.FunctionCode.fromInline(buildBasicAuthFunctionCode(props.webAuth)),
+          code: cloudfront.FunctionCode.fromInline(
+            buildBasicAuthFunctionCode(props.webAuth, publicHosts),
+          ),
         })
       : undefined;
 
@@ -154,11 +173,28 @@ export class HilmaWebStack extends Stack {
  * The expected SHA-256 hash is computed at synth time, so the plaintext password never
  * ends up in the function code or the CloudFormation template.
  */
-function buildBasicAuthFunctionCode(auth: { username: string; password: string }): string {
+function buildBasicAuthFunctionCode(
+  auth: { username: string; password: string },
+  publicHosts: string[],
+): string {
   const encoded = Buffer.from(`${auth.username}:${auth.password}`, 'utf8').toString('base64');
   const expectedHash = createHash('sha256').update(`Basic ${encoded}`).digest('hex');
+  const publicHostsJson = JSON.stringify(publicHosts);
   return `var crypto = require('crypto');
 var EXPECTED_HASH = '${expectedHash}';
+var PUBLIC_HOSTS = ${publicHostsJson};
+
+function isPublicHost(host) {
+  for (var i = 0; i < PUBLIC_HOSTS.length; i += 1) {
+    var entry = PUBLIC_HOSTS[i];
+    if (entry === host) return true;
+    if (entry.indexOf('*.') === 0) {
+      var suffix = entry.slice(1);
+      if (host.length > suffix.length && host.slice(-suffix.length) === suffix) return true;
+    }
+  }
+  return false;
+}
 
 function constantTimeEquals(a, b) {
   if (a.length !== b.length) return false;
@@ -174,7 +210,7 @@ function unauthorized() {
     statusCode: 401,
     statusDescription: 'Unauthorized',
     headers: {
-      'www-authenticate': { value: 'Basic realm="Hilma Tracker", charset="UTF-8"' },
+      'www-authenticate': { value: 'Basic realm="Hankinta Tracker", charset="UTF-8"' },
       'cache-control': { value: 'no-store' },
       'content-type': { value: 'text/html; charset=utf-8' },
     },
@@ -184,6 +220,11 @@ function unauthorized() {
 
 function handler(event) {
   var headers = event.request.headers;
+  var hostHeader = headers.host || headers.Host;
+  var host = hostHeader && hostHeader.value ? hostHeader.value.toLowerCase().split(':')[0] : '';
+  if (isPublicHost(host)) {
+    return event.request;
+  }
   var authorization = headers.authorization || headers.Authorization;
   if (!authorization || !authorization.value) {
     return unauthorized();

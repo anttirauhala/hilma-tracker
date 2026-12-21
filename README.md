@@ -1,4 +1,4 @@
-# Hilma Tracker
+# Hankinta Tracker
 
 Harrasteprojekti, joka seuraa suomalaisten julkisten hankintojen **IT-alan voittajia** Hilma-rajapinnasta ja tuottaa yrityksille **tekoäly-yhteenvetoja** viimeaikaisista kilpailutusvoitoista.
 
@@ -239,6 +239,7 @@ VITE_API_PROXY_TARGET=https://<api-id>.execute-api.eu-north-1.amazonaws.com npm 
 | `alarmEmail` / `ALARM_EMAIL` | – | Sähköposti CloudWatch-hälytyksille (DLQ, sync-virheet) |
 | `webAuthUser` / `WEB_AUTH_USER` | `hilma` | Basic Auth -käyttäjätunnus web-käyttöliittymän portille |
 | `webAuthPassword` / `WEB_AUTH_PASSWORD` | – | Basic Auth -salasana; kun asetettu, SPA ja `/api/*` vaativat kirjautumisen CloudFrontissa |
+| `webAuthPublicHosts` / `WEB_AUTH_PUBLIC_HOSTS` | – | Pilkkuerotellut hostit (esim. `example.com` tai `*.example.com`), jotka ohittavat Basic Auth -portin; myös `/api/*` on avoin näillä hosteilla |
 | `webDomainNames` / `WEB_DOMAIN_NAMES` | – | Pilkkuerotellut CloudFront-aliakset, esim. `example.com,www.example.com` |
 | `webCertificateArn` / `WEB_CERTIFICATE_ARN` | – | ACM-sertifikaatin ARN `us-east-1`-alueelta; vaaditaan, jos domainit on asetettu (aliakset + `TLSv1.2_2021`-politiikka) |
 | `apiThrottleRateLimit` / `API_THROTTLE_RATE_LIMIT` | `10` | API Gateway -stagen kestävä pyyntönopeus (req/s) |
@@ -261,6 +262,7 @@ VITE_API_PROXY_TARGET=https://<api-id>.execute-api.eu-north-1.amazonaws.com npm 
 **Käyttöliittymän salasanasuojaus (valinnainen):**
 - Kun `WEB_AUTH_PASSWORD` on asetettu, `HilmaWebStack` lisää CloudFront-jakeluun CloudFront Functionin (`viewer-request`, JS 2.0), joka vaatii HTTP Basic Auth -tunnukset sekä SPA:n että `/api/*`-pyynnöiltä. Selain näyttää salasanadialogin; puuttuvat/väärät tunnukset saavat 401:n suoraan edgestä ennen välimuistia.
 - Funktion koodiin upotetaan vain synth-aikana laskettu `sha256("Basic " + base64(user:password))`; selväkielinen salasana ei päädy funktioon, CloudFormation-templateen eikä AWS:ään.
+- `WEB_AUTH_PUBLIC_HOSTS`-listalla voi vapauttaa yksittäisiä hosteja portin ulkopuolelle (esim. toinen, julkinen domain): funktio tarkistaa pyynnön `Host`-headerin ja päästää listatut hostit (tarkka nimi tai `*.example.com`) läpi ilman kirjautumista. Muut hostit (mm. `*.cloudfront.net`) pysyvät suojattuina. Huom: listatulla hostilla myös `/api/*` on ilman salasanaa.
 - Portti on CloudFront-tasolla, joten suora API Gatewayn `execute-api`-URL ohittaa sen (API on muutenkin read-only-julkinen). Salasanan vaihto: uusi `WEB_AUTH_PASSWORD` ja `npm run deploy:web`; portin saa pois jättämällä muuttujan pois.
 
 **API Gateway edessä ja kutsurajat:**

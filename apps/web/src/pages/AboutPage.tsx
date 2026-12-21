@@ -48,7 +48,7 @@ export function AboutPage() {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Tietoa palvelusta</h1>
         <p className="mt-1 max-w-3xl text-sm text-slate-600">
-          Hilma Tracker seuraa Suomen julkisten hankintojen jälki-ilmoituksia Hilma-rajapinnasta ja
+          Hankinta Tracker seuraa Suomen julkisten hankintojen jälki-ilmoituksia Hilma-rajapinnasta ja
           nostaa esiin erityisesti IT-toimialan voittoja ja avoimia kilpailutuksia. Yrityksille
           muodostetaan tekoälyllä yhteenveto viimeaikaisista voitoista.
         </p>

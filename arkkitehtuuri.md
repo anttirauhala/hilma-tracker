@@ -1,6 +1,6 @@
-# Hilma Tracker – pilvi-infran arkkitehtuuri
+# Hankinta Tracker – pilvi-infran arkkitehtuuri
 
-Tämä dokumentti kuvaa Hilma Trackerin AWS-infrastruktuurin rakenteen, tietovirrat, datamallin ja deploy-kytkennät. Infra on määritelty AWS CDK:lla (`packages/infra`) ja koostuu kahdesta stackista: **HilmaBackendStack** ja **HilmaWebStack**. Oletusalue on `eu-north-1`.
+Tämä dokumentti kuvaa Hankinta Trackerin AWS-infrastruktuurin rakenteen, tietovirrat, datamallin ja deploy-kytkennät. Infra on määritelty AWS CDK:lla (`packages/infra`) ja koostuu kahdesta stackista: **HilmaBackendStack** ja **HilmaWebStack**. Oletusalue on `eu-north-1`.
 
 ## Suunnitteluperiaatteet
 
@@ -281,6 +281,7 @@ IAM-oikeudet myönnetään vähimmän oikeuden periaatteella:
 | `alarmEmail` / `ALARM_EMAIL` | – | Sähköposti CloudWatch-hälytyksille |
 | `webAuthUser` / `WEB_AUTH_USER` | `hilma` | Basic Auth -käyttäjätunnus CloudFront-portille |
 | `webAuthPassword` / `WEB_AUTH_PASSWORD` | – | Basic Auth -salasana; kun asetettu, SPA ja `/api/*` vaativat kirjautumisen CloudFrontissa |
+| `webAuthPublicHosts` / `WEB_AUTH_PUBLIC_HOSTS` | – | Pilkkuerotellut hostit (esim. `example.com` tai `*.example.com`), jotka ohittavat Basic Auth -portin (`Host`-headerin perusteella); myös `/api/*` on avoin näillä hosteilla |
 | `webDomainNames` / `WEB_DOMAIN_NAMES` | – | CloudFront-aliakset (pilkkueroteltu lista), esim. `example.com,www.example.com` |
 | `webCertificateArn` / `WEB_CERTIFICATE_ARN` | – | ACM-sertifikaatin ARN `us-east-1`:stä; vaaditaan, jos domainit on asetettu |
 | `apiThrottleRateLimit` / `API_THROTTLE_RATE_LIMIT` | `10` | API Gatewayn kestävä pyyntönopeus (req/s) |
@@ -322,7 +323,7 @@ flowchart TB
 ## Turvallisuus ja rajoitteet
 
 - **Julkinen pinta:** vain CloudFront jakaa webin ja `/api/*`-pyynnöt; API Gateway on HTTP API, jossa vain GET-reitit. Lambda-funktioihin ei ole Function URLeja eikä julkista invoke-oikeutta.
-- **Kevyt käyttöportti (valinnainen):** kun `WEB_AUTH_PASSWORD` on asetettu, CloudFrontiin liitetään CloudFront Function (JS 2.0, `viewer-request`), joka vaatii HTTP Basic Auth -tunnukset SPA:lta ja `/api/*`-pyynnöiltä ennen välimuistia. Funktion koodiin upotetaan vain synth-aikana laskettu `sha256`-hash odotetusta `Authorization`-headerin arvosta; salasana itse ei tallennu AWS:ään. Portti on CloudFront-tasolla, joten suora `execute-api`-URL ohittaa sen. Salasanan vaihto = uusi deploy.
+- **Kevyt käyttöportti (valinnainen):** kun `WEB_AUTH_PASSWORD` on asetettu, CloudFrontiin liitetään CloudFront Function (JS 2.0, `viewer-request`), joka vaatii HTTP Basic Auth -tunnukset SPA:lta ja `/api/*`-pyynnöiltä ennen välimuistia. `WEB_AUTH_PUBLIC_HOSTS`-listatut hostit ohittavat portin `Host`-headerin perusteella (esim. julkinen toinen domain; myös `/api/*` avoin niillä). Funktion koodiin upotetaan vain synth-aikana laskettu `sha256`-hash odotetusta `Authorization`-headerin arvosta; salasana itse ei tallennu AWS:ään. Portti on CloudFront-tasolla, joten suora `execute-api`-URL ohittaa sen. Salasanan vaihto = uusi deploy.
 - **API-suojaus:** API Gatewayn throttlaus (10 req/s, burst 50) ja API-Lambdan reserved concurrency 10 estävät hallitsemattoman skaalautumisen. CloudFront välimuistittaa API-vastaukset (query stringit huomioiden), joten toistuvat kyselyt eivät kuormita Lambdoja.
 - **DDoS:** CloudFront tuo AWS Shield Standard -suojan.
 - **Salaisuudet:** Hilma API -avain on SSM SecureStringissä, ei koodissa, repossa tai Lambda-ympäristömuuttujissa. Lambdat lukevat sen IAM-oikeuksilla.
