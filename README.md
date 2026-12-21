@@ -286,6 +286,10 @@ AWS_PROFILE=t360 npm run destroy
 
 Stackit on konfiguroitu `RemovalPolicy.DESTROY` (ml. taulut ja raakabucket), joten `cdk destroy` siivoaa kaiken. Data voidaan ladata uudelleen Hilmasta backfillilla.
 
+## Lisenssi
+
+MIT License – ks. [LICENSE](LICENSE). Koodi on vapaasti käytettävissä, muokattavissa ja jaeltavissa, kunhan tekijänoikeus- ja lisenssiteksti säilytetään. Lisenssi koskee tämän repon koodia; Hilma-data noudattaa oman lähteensä ehtoja (ks. lähdemaininta yllä).
+
 ## Jatkokehitysideoita
 
 - Viikkokatsaus (AI-digest koko IT-markkinasta) ja sähköpostihälytykset (SES).

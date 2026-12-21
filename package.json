@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "description": "Seuraa suomalaisten julkisten IT-hankintojen voittajia Hilma-rajapinnasta ja generoi tekoäly-yhteenvetoja yrityksille.",
+  "license": "MIT",
   "engines": {
     "node": ">=22"
   },
