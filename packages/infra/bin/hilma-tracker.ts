@@ -1,7 +1,17 @@
 #!/usr/bin/env node
+import * as path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { App } from 'aws-cdk-lib';
+import { config as loadDotenv } from 'dotenv';
 import { HilmaBackendStack } from '../lib/backend-stack';
 import { HilmaWebStack } from '../lib/web-stack';
+
+// Load the gitignored repo-root .env so local settings such as WEB_AUTH_PASSWORD
+// work without exporting them in the shell. Existing env vars take precedence.
+loadDotenv({
+  path: path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../.env'),
+  quiet: true,
+});
 
 const app = new App();
 
@@ -45,6 +55,51 @@ const workerReservedConcurrency = optionalNumber(
   app.node.tryGetContext('workerReservedConcurrency') ?? process.env.WORKER_RESERVED_CONCURRENCY,
 );
 
+// Optional lightweight access gate: HTTP Basic Auth verified at the edge by a
+// CloudFront Function. Enabled when a password is provided; otherwise the gate is
+// skipped and a warning is printed.
+const webAuthUserRaw =
+  app.node.tryGetContext('webAuthUser') ?? process.env.WEB_AUTH_USER ?? 'hilma';
+const webAuthUser =
+  typeof webAuthUserRaw === 'string' && webAuthUserRaw.trim() ? webAuthUserRaw.trim() : 'hilma';
+
+const webAuthPasswordRaw =
+  app.node.tryGetContext('webAuthPassword') ?? process.env.WEB_AUTH_PASSWORD;
+const webAuthPassword =
+  typeof webAuthPasswordRaw === 'string' && webAuthPasswordRaw.trim()
+    ? webAuthPasswordRaw
+    : undefined;
+
+if (webAuthPassword && webAuthUser.includes(':')) {
+  throw new Error('WEB_AUTH_USER ei saa sisältää kaksoispistettä (Basic Auth -muoto user:password).');
+}
+if (!webAuthPassword) {
+  console.warn(
+    'WEB_AUTH_PASSWORD puuttuu: web-käyttöliittymän Basic Auth -porttia ei lisätä. ' +
+      'Aseta WEB_AUTH_PASSWORD (tai -c webAuthPassword=...) ottaaksesi suojauksen käyttöön.',
+  );
+}
+
+// Optional custom domain for the CloudFront distribution (aliases + ACM cert in us-east-1).
+const webDomainNamesRaw = app.node.tryGetContext('webDomainNames') ?? process.env.WEB_DOMAIN_NAMES ?? '';
+const webDomainNames = String(webDomainNamesRaw)
+  .split(',')
+  .map((name) => name.trim())
+  .filter(Boolean);
+
+const webCertificateArnRaw =
+  app.node.tryGetContext('webCertificateArn') ?? process.env.WEB_CERTIFICATE_ARN;
+const webCertificateArn =
+  typeof webCertificateArnRaw === 'string' && webCertificateArnRaw.trim()
+    ? webCertificateArnRaw.trim()
+    : undefined;
+
+if (webDomainNames.length > 0 && !webCertificateArn) {
+  throw new Error(
+    'WEB_DOMAIN_NAMES on asetettu, mutta WEB_CERTIFICATE_ARN puuttuu (ACM-sertifikaatti us-east-1-alueelta).',
+  );
+}
+
 const backend = new HilmaBackendStack(app, 'HilmaBackendStack', {
   env,
   description: 'Hilma Tracker backend (DynamoDB, S3, SQS, Lambda, Bedrock, HTTP API)',
@@ -62,4 +117,7 @@ new HilmaWebStack(app, 'HilmaWebStack', {
   env,
   description: 'Hilma Tracker web (S3 + CloudFront with /api/* proxy)',
   apiDomain: backend.apiDomain,
+  webAuth: webAuthPassword ? { username: webAuthUser, password: webAuthPassword } : undefined,
+  domainNames: webDomainNames,
+  certificateArn: webCertificateArn,
 });

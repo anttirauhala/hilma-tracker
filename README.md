@@ -102,7 +102,7 @@ AWS_PROFILE=t360 npm run deploy
 | Stack | Sisältö |
 |---|---|
 | `HilmaBackendStack` | 5 DynamoDB-taulua + GSI:t, S3-raaka-arkisto, SQS + DLQ, sync/worker/open-sync/summary/api-Lambdat (Node 24), EventBridge Scheduler -ajastukset, HTTP API, CloudWatch-hälytykset + SNS |
-| `HilmaWebStack` | S3-sivusto + CloudFront (OAC), `/api/*`-proxy API Gatewayhin, SPA-reititys (403/404 → index.html) |
+| `HilmaWebStack` | S3-sivusto + CloudFront (OAC), `/api/*`-proxy API Gatewayhin, SPA-reititys (403/404 → index.html); valinnainen Basic Auth -portti (CloudFront Function) SPA:lle ja `/api/*`:lle |
 
 Hyödylliset vaihtoehdot:
 
@@ -118,6 +118,17 @@ npx cdk deploy --all --require-approval never \
   -c bedrockModelId=eu.anthropic.claude-haiku-4-5-20251001-v1:0 \
   -c cpvFilterMode=native
 ```
+
+Salasanasuojauksen voi kytkeä web-deployn yhteydessä (HTTP Basic Auth -CloudFront Function suojaa SPA:n ja `/api/*`-proxyn). Aseta käyttäjätunnus ja salasana `.env`-tiedostoon (CDK-appi lukee sen; ympäristömuuttuja tai `-c webAuthPassword=...` ohittaa):
+
+```bash
+# .env
+# WEB_AUTH_USER=hilma
+# WEB_AUTH_PASSWORD=pitkä-satunnainen-salasana
+AWS_PROFILE=t360 npm run deploy:web
+```
+
+Ilman `WEB_AUTH_PASSWORD`-arvoa porttia ei lisätä (synth tulostaa siitä huomautuksen).
 
 Web-sovelluksen osoite tulostuu deployn lopuksi (`HilmaWebStack.WebUrl`) tai:
 
@@ -226,6 +237,10 @@ VITE_API_PROXY_TARGET=https://<api-id>.execute-api.eu-north-1.amazonaws.com npm 
 | `bedrockModelId` / `BEDROCK_MODEL_ID` | `eu.amazon.nova-lite-v1:0` | Bedrock-malli tai EU-inference-profiili |
 | `cpvFilterMode` / `HILMA_CPV_FILTER` | `native` | `native` = CPV-suodatin myös Hilman hakukyselyssä; `off` = suodatus vain Lambdassa |
 | `alarmEmail` / `ALARM_EMAIL` | – | Sähköposti CloudWatch-hälytyksille (DLQ, sync-virheet) |
+| `webAuthUser` / `WEB_AUTH_USER` | `hilma` | Basic Auth -käyttäjätunnus web-käyttöliittymän portille |
+| `webAuthPassword` / `WEB_AUTH_PASSWORD` | – | Basic Auth -salasana; kun asetettu, SPA ja `/api/*` vaativat kirjautumisen CloudFrontissa |
+| `webDomainNames` / `WEB_DOMAIN_NAMES` | – | Pilkkuerotellut CloudFront-aliakset, esim. `example.com,www.example.com` |
+| `webCertificateArn` / `WEB_CERTIFICATE_ARN` | – | ACM-sertifikaatin ARN `us-east-1`-alueelta; vaaditaan, jos domainit on asetettu (aliakset + `TLSv1.2_2021`-politiikka) |
 | `apiThrottleRateLimit` / `API_THROTTLE_RATE_LIMIT` | `10` | API Gateway -stagen kestävä pyyntönopeus (req/s) |
 | `apiThrottleBurstLimit` / `API_THROTTLE_BURST_LIMIT` | `50` | API Gateway -stagen burst-koko |
 | `apiReservedConcurrency` / `API_RESERVED_CONCURRENCY` | `10` | API-Lambdan reserved concurrency (rinnakkaisten kutsujen yläraja) |
@@ -242,6 +257,11 @@ VITE_API_PROXY_TARGET=https://<api-id>.execute-api.eu-north-1.amazonaws.com npm 
 ## Tietoturva ja väärinkäytön esto
 
 **Lambda-kutsut:** API-Lambdaa ei voi kutsua suoraan julkisesti — Function URL:ia ei ole eikä Lambdaan ole julkista `lambda:InvokeFunction`-oikeutta. Lambda-permissio on vain API Gatewayn reiteillä (Principal `apigateway.amazonaws.com` + SourceArn per reitti). Sync- ja Summary-Lambdat kutsuvat vain EventBridge Schedulerin IAM-roolista ja Worker vain SQS:n event source mappingin kautta. AWS-tilin sisällä suora kutsu on IAM:n hallinnassa (kuten AWS:ssä aina); ulkopuolisilta tileiltä ei ole oikeuksia.
+
+**Käyttöliittymän salasanasuojaus (valinnainen):**
+- Kun `WEB_AUTH_PASSWORD` on asetettu, `HilmaWebStack` lisää CloudFront-jakeluun CloudFront Functionin (`viewer-request`, JS 2.0), joka vaatii HTTP Basic Auth -tunnukset sekä SPA:n että `/api/*`-pyynnöiltä. Selain näyttää salasanadialogin; puuttuvat/väärät tunnukset saavat 401:n suoraan edgestä ennen välimuistia.
+- Funktion koodiin upotetaan vain synth-aikana laskettu `sha256("Basic " + base64(user:password))`; selväkielinen salasana ei päädy funktioon, CloudFormation-templateen eikä AWS:ään.
+- Portti on CloudFront-tasolla, joten suora API Gatewayn `execute-api`-URL ohittaa sen (API on muutenkin read-only-julkinen). Salasanan vaihto: uusi `WEB_AUTH_PASSWORD` ja `npm run deploy:web`; portin saa pois jättämällä muuttujan pois.
 
 **API Gateway edessä ja kutsurajat:**
 - Julkinen API on API Gateway HTTP API, jossa vain `GET`-reitit (`/api/companies`, `/api/companies/{id}`, `/api/awards`, `/api/open-notices`, `/api/dashboard`, `/api/meta`). Tuotannossa liikenne kulkee CloudFrontin kautta samasta originista.
